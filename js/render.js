@@ -592,6 +592,46 @@
     return b && x >= b.x && x <= b.x + b.w && y <= b.y + b.h && y >= b.y;
   };
 
+  // ---- HUD 图标：馒头（货币）与字塔（波次）----
+  R.mantouIcon = function (ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    // 面皮：圆润白馒头+顶部褶皱
+    ctx.fillStyle = '#FFFDF5';
+    ctx.strokeStyle = C.COLORS.textOutline; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.08, s * 0.5, s * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.16, -s * 0.22);
+    ctx.quadraticCurveTo(0, -s * 0.46, s * 0.16, -s * 0.22);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(216,160,90,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.3, s * 0.42, s * 0.12, 0, 0, Math.PI);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  R.towerIcon = function (ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    // 三层字塔剪影
+    ctx.fillStyle = C.COLORS.weaponRed;
+    ctx.strokeStyle = C.COLORS.textOutline; ctx.lineWidth = 1.5;
+    var tiers = [[s * 0.62, s * 0.22], [s * 0.44, s * 0.2], [s * 0.28, s * 0.18]];
+    var ty = s * 0.42;
+    tiers.forEach(function (t) {
+      R.roundRect(ctx, -t[0] / 2, ty - t[1], t[0], t[1], 3);
+      ctx.fill(); ctx.stroke();
+      ty -= t[1] + s * 0.04;
+    });
+    // 塔刹金珠
+    ctx.fillStyle = C.COLORS.gold;
+    ctx.beginPath(); ctx.arc(0, ty - s * 0.06, s * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  };
+
   // ---- 弹道与命中特效：红金配色，与棒/耙/弩/鞭四兵器造型呼应 ----
   // b = { type, x, y, t(0-1进度), len, dx, dy }；type 枚举见各分支
   R.drawBullet = function (ctx, b) {

@@ -236,7 +236,15 @@
     if (UI.scene !== 'battle' || G.over) return;
 
     if (R.inside(L.pauseBtn, x, y)) { G.paused = !G.paused; return; }
-    if (G.paused) return;
+    if (G.paused) {
+      // 暂停菜单命中：继续/重新开始/回主菜单
+      if (UI.pauseBtns) {
+        if (R.inside(UI.pauseBtns.resume, x, y)) { G.paused = false; return; }
+        if (R.inside(UI.pauseBtns.restart, x, y)) { newGame(); return; }
+        if (R.inside(UI.pauseBtns.quit, x, y)) { UI.pauseBtns = null; UI.scene = 'start'; return; }
+      }
+      return;
+    }
 
     // 征兵：馒头够则整席替换5张
     if (R.inside(L.recruitBtn, x, y)) {
@@ -391,35 +399,6 @@
     Battle.fx.forEach(function (b) { R.drawBullet(ctx, b); });
   }
 
-  function drawBench() {
-    // 面板底
-    ctx.fillStyle = 'rgba(45,42,50,0.08)';
-    R.roundRect(ctx, 8, L.bench.y - 10, VW - 16, BENCH_H - 6, 16);
-    ctx.fill();
-    for (var i = 0; i < 5; i++) {
-      var sx = L.bench.x + i * (L.bench.slotW + L.bench.gap);
-      ctx.strokeStyle = 'rgba(45,42,50,0.35)';
-      ctx.lineWidth = 2;
-      R.roundRect(ctx, sx, L.bench.y, L.bench.slotW, L.bench.slotH, 10);
-      ctx.stroke();
-      var card = G.bench[i];
-      if (card && !(G.drag && G.drag.src === 'bench' && G.drag.idx === i)) {
-        var s = Math.min(L.bench.slotW, L.bench.slotH) * 0.82;
-        var cx = sx + L.bench.slotW / 2, cy = L.bench.y + L.bench.slotH / 2;
-        if (card.kind === 'f') R.mahjong(ctx, cx, cy, s, card.ch, { gold: true });
-        else if (card.kind === 'g') R.mahjong(ctx, cx, cy, s, card.name[0], { gold: true });
-        else R.mahjong(ctx, cx, cy, s, card.ch, { lv: card.lv });
-      }
-    }
-    // 征兵按钮
-    var cost = Board.recruitCost(G.recruitCount);
-    R.redButton(ctx, { x: L.recruitBtn.x, y: L.recruitBtn.y, w: L.recruitBtn.w, h: L.recruitBtn.h, label: '征兵', fs: 24, disabled: G.mantou < cost });
-    R.font(ctx, 13, true);
-    ctx.fillStyle = C.COLORS.textOutline;
-    ctx.textAlign = 'center';
-    ctx.fillText(cost + ' 馒头', L.recruitBtn.x + L.recruitBtn.w / 2, L.recruitBtn.y + L.recruitBtn.h + 12);
-  }
-
   function drawDrag() {
     if (!G.drag) return;
     var d = G.drag;
@@ -445,19 +424,10 @@
       drawMap();
       drawUnits();
       drawEffects();
-      UI.drawHUD(ctx, VW, VH, G);
-      drawBench();
+      UI.drawHUD(ctx, VW, VH, G, Rank.label(rankState));
+      UI.drawBench(ctx, G, L, VW);
       drawDrag();
-      if (G.paused) {
-        ctx.fillStyle = 'rgba(0,0,0,0.45)';
-        ctx.fillRect(0, 0, VW, VH);
-        ctx.fillStyle = '#fff';
-        R.font(ctx, 32, true);
-        ctx.textAlign = 'center';
-        ctx.fillText('暂停中', VW / 2, VH / 2);
-        R.font(ctx, 16, false);
-        ctx.fillText('点击右上角按钮继续', VW / 2, VH / 2 + 34);
-      }
+      if (G.paused) UI.drawPause(ctx, VW, VH);
     } else if (UI.scene === 'nanRoad') {
       var curIdx = NAN81.getCurrentNanIndex(rankState.rankIdx, rankState.subLevelIdx);
       UI.drawNanRoadScene(ctx, VW, VH, curIdx);
