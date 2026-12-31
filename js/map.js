@@ -1,4 +1,4 @@
-// 地图：8×10格，每局随机一种布局（5种），S形路径随机生成、可建造格随机分布，对手侧180°镜像
+// 地图：8×10格，每局随机一种布局（5种），蛇形回环路径随机生成、可建造格随机分布，对手侧180°镜像
 // 路径约束：起点在己方半场底边、终点在对角底边，相邻格曼哈顿距离=1、不自交、不越半场
 (function () {
   var root = (typeof GameGlobal !== 'undefined') ? GameGlobal
@@ -63,49 +63,64 @@
     return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; };
   }
 
-  // 随机 S 形路径：列坐标单调推进的四段式（横走→上爬→横走→下探→横走），保证不自交
-  // 方向随机（左起或右起），横走分段长度、上爬行数均随机
+  // 随机蛇形回环路径：5 行 × 8 列半场内「底边→上爬→回折→深探→上爬→深探→底边」五段横走 + 四条竖向连接
+  // 所有连接列沿推进方向严格递增，天然不自交；三条横走层的行号（ra/rc 靠中线、rb 更深可到底行）与列位随机
   function genPath(rnd) {
-    var bottom = M.ROWS - 1;
+    var bottom = M.ROWS - 1, top = HALF; // 己方可走行 5..9
     var leftFirst = rnd() < 0.5;
     var startC = leftFirst ? (rnd() < 0.5 ? 0 : 1) : (rnd() < 0.5 ? M.COLS - 1 : M.COLS - 2);
-    var dir = leftFirst ? 1 : -1;
     var endC = leftFirst ? M.COLS - 1 : 0;
+    var dir = leftFirst ? 1 : -1;
 
-    // 三段横走的分界列：startC < a < b < endC（沿推进方向）
-    var span = Math.abs(endC - startC); // >= 6
-    var a = startC + dir * (1 + Math.floor(rnd() * Math.min(3, span - 4)));
-    var b = a + dir * (1 + Math.floor(rnd() * Math.min(3, Math.abs(endC - a) - 2)));
-    if ((dir > 0 && b >= endC) || (dir < 0 && b <= endC)) b = endC - dir * 1;
-    var topRow = HALF + 1 + Math.floor(rnd() * 3); // 上爬到 row 6-8
-
-    var cols = [startC, a, b];
-    var path = [];
-    function pushH(from, to, row) {
-      var step = from <= to ? 1 : -1;
-      for (var c = from; ; c += step) {
-        path.push([c, row]);
-        if (c === to) break;
-      }
+    // 起点与终点之间的中间列，随机取 4 条严格递增作为竖向连接列
+    var interiors = [];
+    for (var c = startC + dir; c !== endC; c += dir) interiors.push(c);
+    if (interiors.length < 4) return null;
+    for (var i = interiors.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = interiors[i]; interiors[i] = interiors[j]; interiors[j] = t;
     }
-    // 底边横走 startC→a（含两端）
-    pushH(startC, a, bottom);
-    // 上爬 a 列：bottom-1 → topRow+1（两端交给横走段承接）
-    for (var r = bottom - 1; r >= topRow + 1; r--) path.push([a, r]);
-    // 中行横走 a→b（含两端，衔接上爬与下探）
-    pushH(a, b, topRow);
-    // 下探 b 列：topRow+1 → bottom-1
-    for (var r2 = topRow + 1; r2 <= bottom - 1; r2++) path.push([b, r2]);
-    // 底边横走 b→endC（含两端）
-    pushH(b, endC, bottom);
+    interiors = interiors.slice(0, 4).sort(function (a, b) { return (a - b) * dir; });
+    var c1 = interiors[0], c2 = interiors[1], c3 = interiors[2], c4 = interiors[3];
+
+    // 三条横走层：ra/rc 靠上（5..7），rb 更深（> max(ra,rc)，可到 9 形成双底回环）
+    var ra = top + Math.floor(rnd() * 3);
+    var rc = top + Math.floor(rnd() * 3);
+    var rbMin = Math.max(ra, rc) + 1;
+    if (rbMin > bottom) return null;
+    var rb = rbMin + Math.floor(rnd() * (bottom - rbMin + 1));
+
+    // 竖向步数过少（<10 步）则路径过平，重采样
+    var vSteps = (bottom - ra) + (rb - ra) + (rb - rc) + (bottom - rc);
+    if (vSteps < 10) return null;
+
+    var path = [];
+    function pushH(from, to, row, skipFirst) {
+      var step = from <= to ? 1 : -1;
+      var x = skipFirst ? from + step : from;
+      for (; ; x += step) { path.push([x, row]); if (x === to) break; }
+    }
+    function pushV(col, from, to) {
+      var step = to >= from ? 1 : -1;
+      for (var y = from + step; y !== to + step; y += step) path.push([col, y]);
+    }
+    pushH(startC, c1, bottom, false);
+    pushV(c1, bottom, ra);
+    pushH(c1, c2, ra, true);
+    pushV(c2, ra, rb);
+    pushH(c2, c3, rb, true);
+    pushV(c3, rb, rc);
+    pushH(c3, c4, rc, true);
+    pushV(c4, rc, bottom);
+    pushH(c4, endC, bottom, true);
 
     // 去重校验（列单调推进理论上无重复，双保险）
     var seen = {};
-    for (var i = 0; i < path.length; i++) {
-      var k = key(path[i][0], path[i][1]);
-      if (seen[k]) return null;
-      seen[k] = 1;
-      if (path[i][1] < HALF || path[i][1] > bottom || path[i][0] < 0 || path[i][0] >= M.COLS) return null;
+    for (var k = 0; k < path.length; k++) {
+      var kk = key(path[k][0], path[k][1]);
+      if (seen[kk]) return null;
+      seen[kk] = 1;
+      if (path[k][1] < HALF || path[k][1] > bottom || path[k][0] < 0 || path[k][0] >= M.COLS) return null;
     }
     return { path: path, seen: seen };
   }

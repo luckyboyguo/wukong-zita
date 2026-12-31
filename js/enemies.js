@@ -63,8 +63,10 @@
       if (en.stunT > 0) { en.stunT -= dt; return; }
 
       var pts = pathPts(en.side);
-      // 以格高为步进基准：矩形格（纵向更高）下保持与原方形格一致的「格/秒」节奏
-      var move = en.spd * (ZY.L.cellH || ZY.L.cell) * dt * (en.slowT > 0 ? 0.5 : 1);
+      // 以格高为步进基准：矩形格（纵向更高）下保持与原方形格一致的「格/秒」节奏；
+      // 再按路径总步数归一化（基准 10.5 步），回环长路与短路的总行进时间一致，不因随机路径变长而失衡
+      var pace = Math.max(1, pts.length - 1) / 10.5;
+      var move = en.spd * (ZY.L.cellH || ZY.L.cell) * pace * dt * (en.slowT > 0 ? 0.5 : 1);
       if (en.slowT > 0) en.slowT -= dt;
 
       while (move > 0 && en.seg < pts.length - 1) {

@@ -63,8 +63,10 @@
   var G = null;
   var isBotMode = (typeof location !== 'undefined' && location.search.indexOf('bot=1') >= 0);
 
+  var debugSeed = (typeof location !== 'undefined' && /[?&]seed=(\d+)/.exec(location.search));
+
   function newGame() {
-    M.randomTheme();
+    if (debugSeed) M.reset(parseInt(debugSeed[1], 10)); else M.randomTheme();
     layout();
     G = {
       mantou: C.ECON.startMantou,
