@@ -144,7 +144,11 @@
 
     // 战斗结算
     Battle.update(G.units, G.enemies, dt, function (u, target, dmg) {
-      if (target.hp <= 0 && target.side === 'p') G.mantou += target.mantou;
+      // 击杀奖励双方对称：防守方得馒头
+      if (target.hp <= 0) {
+        if (target.side === 'p') G.mantou += target.mantou;
+        else G.aiMantou += target.mantou;
+      }
     }, function (u, target, skill) {
       if (skill === 'stun') target.stunT = Math.max(target.stunT || 0, 1.0);
       if (skill === 'execute' && target.hp < target.maxHp * 0.3) target.hp = 0;

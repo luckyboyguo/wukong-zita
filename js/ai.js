@@ -6,11 +6,13 @@
   var C = ZY.C;
   var AI = {};
 
+  // 难度曲线：随段位在 [pressureEarly, pressureLate] 间线性插值，再乘 baseSkill
+  // 目标：11 个段位玩家胜率落在 40%-60%（低段位 AI 弱、高段位 AI 强）
   AI.computeSkill = function (rankIdx, totalRanks) {
-    var tunable = C.TUNABLE.ai;
-    var base = tunable.baseSkill;
-    var progress = rankIdx / Math.max(1, totalRanks - 1);
-    return base * (0.85 + progress * 0.3);
+    var t = C.TUNABLE.ai;
+    var progress = totalRanks > 1 ? rankIdx / (totalRanks - 1) : 0;
+    var shape = t.pressureEarly + (t.pressureLate - t.pressureEarly) * progress;
+    return t.baseSkill * shape;
   };
 
   AI.decide = function (state, skill) {

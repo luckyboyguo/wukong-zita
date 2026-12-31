@@ -53,7 +53,8 @@
     var len = d * 2.2;
     addFx('beam', u.x, u.y, len, 0.35, dx, dy);
     enemies.forEach(function (en) {
-      if (en.dead || en.side === u.side) return;
+      // 只打入侵己方半场的敌军（side 与己方相同）
+      if (en.dead || en.side !== u.side) return;
       var ex = en.x - u.x, ey = en.y - u.y;
       var along = ex * dx + ey * dy;
       if (along <= 0 || along > len) return;
@@ -140,9 +141,10 @@
   };
 
   function findNearestInRange(u, enemies, range) {
+    // 索敌语义：side 相同的敌人即入侵己方半场之敌，才是本方攻击目标
     var best = null, bestDist = Infinity;
     enemies.forEach(function (en) {
-      if (en.dead || en.side === u.side) return;
+      if (en.dead || en.side !== u.side) return;
       var dx = (en.x || 0) - (u.x || 0), dy = (en.y || 0) - (u.y || 0);
       var dist = Math.hypot(dx, dy);
       if (dist <= range * 50 && dist < bestDist) { best = en; bestDist = dist; }

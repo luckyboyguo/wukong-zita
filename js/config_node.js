@@ -2,7 +2,7 @@
 module.exports = {
   TUNABLE: {
     ai: { baseSkill: 1.0, targetWinRate: 0.60, pressureEarly: 0.60, pressureLate: 0.90 },
-    economy: { initialBun: 20, killReward: 1, heartLossReward: 10, adDoubleMultiplier: 2 },
+    economy: { initialBun: 30, killReward: 1, heartLossReward: 10, adDoubleMultiplier: 2 },
     meta: { dailyFirstWinBonus: 50, merchantRefreshPerDay: 1 }
   }
 };

@@ -26,7 +26,8 @@
   }
 
   E.spawnWave = function (wave, side) {
-    var count = Math.min(3 + Math.floor(wave / 2), 8);
+    // 首波 2 敌给玩家 3 单位初始防线留出反应时间，逐波递增封顶 8
+    var count = Math.min(2 + Math.floor(wave / 2), 8);
     var start = pathPts(side)[0];
     var enemies = [];
     for (var i = 0; i < count; i++) {

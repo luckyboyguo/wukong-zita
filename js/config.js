@@ -16,10 +16,11 @@
   };
 
   C.SOLDIERS = {
-    '棒': { name: '棒兵', dmg: 16, itv: 0.75, range: 1.35, hp: 120 },
-    '耙': { name: '耙兵', dmg: 24, itv: 0.95, range: 1.8,  hp: 110 },
+    // range 单位为格；近战射程保证覆盖路径段约 2 倍射程长的暴露窗口
+    '棒': { name: '棒兵', dmg: 16, itv: 0.75, range: 1.9,  hp: 120 },
+    '耙': { name: '耙兵', dmg: 24, itv: 0.95, range: 2.2,  hp: 110 },
     '弩': { name: '弩兵', dmg: 13, itv: 0.55, range: 3.2,  hp: 80  },
-    '鞭': { name: '鞭兵', dmg: 34, itv: 1.15, range: 1.5,  hp: 150 }
+    '鞭': { name: '鞭兵', dmg: 34, itv: 1.15, range: 2.0,  hp: 150 }
   };
   C.SOLDIER_CHARS = ['棒', '耙', '弩', '鞭'];
   C.MAX_LV = 5;
@@ -49,19 +50,20 @@
     { kind: 'shovel', w: 4 }
   ];
 
+  // spd 单位为格/秒；整体下调以延长防御暴露窗口（配合近战射程形成可击杀窗口）
   C.ENEMIES = {
-    zei:  { ch: '贼', hp: 60,   spd: 1.05, mantou: 2, size: 0.62 },
-    dao:  { ch: '盗', hp: 130,  spd: 0.9,  mantou: 3, size: 0.66 },
-    kou:  { ch: '寇', hp: 280,  spd: 0.75, mantou: 5, size: 0.7  },
-    fei:  { ch: '匪', hp: 150,  spd: 1.5,  mantou: 4, size: 0.6  },
-    boss: { ch: '牛', hp: 1100, spd: 0.5,  mantou: 30, size: 0.95, boss: true }
+    zei:  { ch: '贼', hp: 60,   spd: 0.8,  mantou: 2, size: 0.62 },
+    dao:  { ch: '盗', hp: 130,  spd: 0.68, mantou: 3, size: 0.66 },
+    kou:  { ch: '寇', hp: 280,  spd: 0.56, mantou: 5, size: 0.7  },
+    fei:  { ch: '匪', hp: 150,  spd: 1.1,  mantou: 4, size: 0.6  },
+    boss: { ch: '牛', hp: 1100, spd: 0.38, mantou: 30, size: 0.95, boss: true }
   };
   C.hpMul = function (wave) {
     return 1 + (wave - 1) * 0.3 + Math.pow(Math.max(0, wave - 6), 1.5) * 0.12;
   };
 
   C.ECON = {
-    startMantou: 20,
+    startMantou: 30,
     recruitBase: 10,
     recruitInc: 2,
     hearts: 3,
@@ -118,7 +120,7 @@
 
   C.TUNABLE = {
     ai: { baseSkill: 1.0, targetWinRate: 0.60, pressureEarly: 0.60, pressureLate: 0.90 },
-    economy: { initialBun: 20, killReward: 1, heartLossReward: 10, adDoubleMultiplier: 2 },
+    economy: { initialBun: 30, killReward: 1, heartLossReward: 10, adDoubleMultiplier: 2 },
     meta: { dailyFirstWinBonus: 50, merchantRefreshPerDay: 1 }
   };
 

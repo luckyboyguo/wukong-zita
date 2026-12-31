@@ -86,20 +86,39 @@
     return path.map(function (p) { return [M.COLS - 1 - p[0], M.ROWS - 1 - p[1]]; });
   }
 
-  // 可建造格随机分布：己方半场 rows 5-8 中非路径格随机取 10-13 个
+  // 可建造格随机分布：只取「紧贴路径」的非路径格（ roadside 布阵才有防御覆盖），
+  // 己方半场 rows 5-8 内随机取 10-13 个；严格邻接不足时放宽到对角邻接
   function genBuild(rnd, seenPath) {
-    var candidates = [];
+    var near = [];   // 正交邻接路径
+    var diag = [];   // 对角邻接路径（兜底）
+    var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    var diags = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
     for (var r = HALF; r < M.ROWS - 1; r++) {
       for (var c = 0; c < M.COLS; c++) {
-        if (!seenPath[key(c, r)]) candidates.push([c, r]);
+        if (seenPath[key(c, r)]) continue;
+        var hasOrtho = false, hasDiag = false;
+        for (var i = 0; i < dirs.length; i++) {
+          if (seenPath[key(c + dirs[i][0], r + dirs[i][1])]) { hasOrtho = true; break; }
+        }
+        if (hasOrtho) { near.push([c, r]); continue; }
+        for (var j = 0; j < diags.length; j++) {
+          if (seenPath[key(c + diags[j][0], r + diags[j][1])]) { hasDiag = true; break; }
+        }
+        if (hasDiag) diag.push([c, r]);
       }
     }
-    // 洗牌取前 N 个
-    for (var i = candidates.length - 1; i > 0; i--) {
-      var j = Math.floor(rnd() * (i + 1));
-      var t = candidates[i]; candidates[i] = candidates[j]; candidates[j] = t;
+    function shuffle(list) {
+      for (var i = list.length - 1; i > 0; i--) {
+        var j = Math.floor(rnd() * (i + 1));
+        var t = list[i]; list[i] = list[j]; list[j] = t;
+      }
+      return list;
     }
-    return candidates.slice(0, 10 + Math.floor(rnd() * 4));
+    shuffle(near); shuffle(diag);
+    var want = 10 + Math.floor(rnd() * 4);
+    var picked = near.slice(0, want);
+    if (picked.length < want) picked = picked.concat(diag.slice(0, want - picked.length));
+    return picked;
   }
 
   // 选定本局地图：随机布局 + 随机路径 + 随机建造格 + 镜像对手侧

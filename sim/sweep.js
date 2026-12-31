@@ -1,19 +1,25 @@
-// 无头模拟器：11段位批量扫描
-var C = require('../js/config_node.js');
+// 无头模拟器：11 段位批量扫描（驱动真实游戏模块，非概率模型）
+// 用法：node sim/sweep.js [N]   默认每段位 300 局
+// 调优目标：各段位玩家胜率落在 40%-60% 区间
+var sim = require('./headless.js');
+var C = globalThis.ZY.C;
 
-function simulateOneMatch(rankIdx) {
-  var aiSkill = C.TUNABLE.ai.baseSkill * (0.85 + (rankIdx / 10) * 0.3);
-  var playerSkill = 1.0;
-  var winProb = playerSkill / (playerSkill + aiSkill);
-  return Math.random() < winProb;
-}
+var N = parseInt(process.argv[2] || '300', 10);
+var LO = 40, HI = 60;
 
-var N = 1000;
-console.log('=== 11段位批量扫描（每段位' + N + '局） ===');
+console.log('=== 11 段位批量扫描（每段位 ' + N + ' 局，真实对局模拟） ===');
+var outOfBand = 0;
 for (var r = 0; r < 11; r++) {
-  var wins = 0;
-  for (var i = 0; i < N; i++) if (simulateOneMatch(r)) wins++;
-  var winRate = (wins / N * 100).toFixed(1);
-  var target = (C.TUNABLE.ai.targetWinRate * 100).toFixed(0);
-  console.log('段位' + r + ': 胜率=' + winRate + '% (目标约' + target + '%)');
+  var rate = sim.simulateRank(r, N);
+  var pct = rate * 100;
+  var inBand = pct >= LO && pct <= HI;
+  if (!inBand) outOfBand++;
+  console.log(
+    '段位' + r + '(' + C.RANKS[r] + ') AI技能=' + C.TUNABLE.ai.baseSkill *
+    (C.TUNABLE.ai.pressureEarly + (C.TUNABLE.ai.pressureLate - C.TUNABLE.ai.pressureEarly) * (r / 10)) .toFixed(2) +
+    ': 胜率=' + pct.toFixed(1) + '% ' + (inBand ? '✓' : '✗ 超出[' + LO + ',' + HI + ']')
+  );
 }
+console.log(outOfBand === 0
+  ? '=== 全部段位落在目标区间 ==='
+  : '=== ' + outOfBand + ' 个段位超出区间，需调参 ===');
