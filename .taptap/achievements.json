@@ -1,0 +1,47 @@
+{
+  "achievements": [
+    {
+      "display_id": "first_win",
+      "title": "初渡",
+      "sub_title": "首次赢得对局",
+      "is_step": false,
+      "icon_file": "icons/first_win.png"
+    },
+    {
+      "display_id": "wukong_awaken",
+      "title": "悟空觉醒",
+      "sub_title": "拼齐武将碎片首次觉醒悟空",
+      "is_step": false,
+      "icon_file": "icons/wukong_awaken.png"
+    },
+    {
+      "display_id": "merge_lv5",
+      "title": "字塔大师",
+      "sub_title": "合成出5级字牌",
+      "is_step": false,
+      "icon_file": "icons/merge_lv5.png"
+    },
+    {
+      "display_id": "perfect_heart",
+      "title": "三心不灭",
+      "sub_title": "不扣红心赢下一局",
+      "is_step": false,
+      "icon_file": "icons/perfect_heart.png"
+    },
+    {
+      "display_id": "nan81_all",
+      "title": "九九归一",
+      "sub_title": "渡尽八十一难",
+      "is_step": true,
+      "steps": 81,
+      "icon_file": "icons/nan81_all.png"
+    },
+    {
+      "display_id": "rank_max",
+      "title": "大天尊",
+      "sub_title": "段位晋升至玉皇大天尊",
+      "is_step": false,
+      "icon_file": "icons/rank_max.png"
+    }
+  ]
+}
