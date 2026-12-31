@@ -1,0 +1,13 @@
+require('./js/adapter.js');
+require('./js/config.js');
+require('./js/nan81.js');
+require('./js/map.js');
+require('./js/render.js');
+require('./js/audio.js');
+require('./js/rank.js');
+require('./js/board.js');
+require('./js/enemies.js');
+require('./js/battle.js');
+require('./js/ai.js');
+require('./js/ui.js');
+require('./js/main.js');

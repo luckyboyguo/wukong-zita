@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>西游字塔 · 文字合成塔防</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #FFF8E7; overflow: hidden; height: 100%; }
+  canvas { display: block; touch-action: none; }
+</style>
+</head>
+<body>
+<script>
+  (function () {
+    var scripts = [
+      'js/adapter.js', 'js/config.js', 'js/nan81.js', 'js/map.js',
+      'js/render.js', 'js/audio.js', 'js/rank.js', 'js/board.js',
+      'js/enemies.js', 'js/battle.js', 'js/ai.js', 'js/ui.js', 'js/main.js'
+    ];
+    var idx = 0;
+    function loadNext() {
+      if (idx >= scripts.length) return;
+      var s = document.createElement('script');
+      s.src = scripts[idx];
+      s.onload = function () { idx++; loadNext(); };
+      document.body.appendChild(s);
+    }
+    loadNext();
+  })();
+</script>
+</body>
+</html>

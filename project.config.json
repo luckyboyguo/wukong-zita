@@ -1,0 +1,15 @@
+{
+  "miniprogramRoot": "./",
+  "projectname": "wukong-zita",
+  "description": "西游字塔 · 文字合成塔防（卡通化版）",
+  "appid": "touristappid",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true
+  },
+  "compileType": "game",
+  "libVersion": "latest"
+}
