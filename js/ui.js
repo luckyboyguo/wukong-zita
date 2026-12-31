@@ -208,17 +208,20 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, HUD_H);
     ctx.fillStyle = 'rgba(58,39,48,0.12)'; ctx.fillRect(0, HUD_H - 1, w, 1);
 
-    // 左：馒头胶囊（宽度随数字自适应）
+    // 左：蟠桃胶囊（宽度随数字自适应）
     R.font(ctx, 17, true);
     var mtw = ctx.measureText(String(state.mantou)).width;
-    var pill = { x: 10, y: 9, w: Math.max(84, 44 + mtw), h: 28 };
+    var pill = { x: 10, y: 9, w: Math.max(84, mtw + 38), h: 28 };
     R.roundRect(ctx, pill.x, pill.y + 2, pill.w, pill.h, 14); ctx.fillStyle = 'rgba(58,39,48,0.18)'; ctx.fill();
     R.roundRect(ctx, pill.x, pill.y, pill.w, pill.h, 14); ctx.fillStyle = '#FFF9EA'; ctx.fill();
     ctx.strokeStyle = R.INK; ctx.lineWidth = 2; ctx.stroke();
-    R.mantouIcon(ctx, pill.x + 18, pill.y + 15, 20);
+    // 桃 + 数字整组水平居中
+    var mInner = 20 + 3 + mtw;
+    var mLeft = pill.x + (pill.w - mInner) / 2;
+    R.peachIcon(ctx, mLeft + 10, pill.y + 14, 20);
     R.font(ctx, 17, true); ctx.fillStyle = '#7A4A1E';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(state.mantou), pill.x + 33, pill.y + 15);
+    ctx.fillText(String(state.mantou), mLeft + 23, pill.y + 15);
 
     // 左：己方红心
     for (var i = 0; i < C.ECON.hearts; i++) {
@@ -316,10 +319,13 @@
     R.roundRect(ctx, cx0, cy0, cw, chh, chh / 2);
     ctx.fillStyle = G.mantou >= cost ? '#FFF3D6' : '#EFE3D0'; ctx.fill();
     ctx.strokeStyle = 'rgba(58,39,48,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
-    R.mantouIcon(ctx, cx0 + 12, cy0 + 10, 17);
-    R.font(ctx, 12, true); ctx.fillStyle = '#7A4A1E';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(cost), cx0 + 22, cy0 + 11);
+    R.font(ctx, 12, true);
+    var costTw = ctx.measureText(String(cost)).width;
+    var cInner = 17 + 3 + costTw;
+    var cLeft = cx0 + (cw - cInner) / 2;
+    R.peachIcon(ctx, cLeft + 8.5, cy0 + 9, 17);
+    ctx.fillStyle = '#7A4A1E'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(cost), cLeft + 20, cy0 + 11);
     ctx.restore();
   };
 

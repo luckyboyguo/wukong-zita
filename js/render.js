@@ -616,25 +616,43 @@
   };
 
   // ---------- HUD 图标 ----------
-  R.mantouIcon = function (ctx, x, y, s) {
+  // 蟠桃图标（货币）：粉白渐变桃身 + 顶部尖 + 右上绿叶 + 顶缝与高光
+  R.peachIcon = function (ctx, x, y, s) {
+    var k = s;
     ctx.save();
     ctx.translate(x, y);
     // 落影
-    ctx.fillStyle = 'rgba(20,10,15,0.22)';
-    ctx.beginPath(); ctx.ellipse(0, s * 0.40, s * 0.42, s * 0.13, 0, 0, Math.PI * 2); ctx.fill();
-    // 面身
-    var g = ctx.createLinearGradient(0, -s * 0.4, 0, s * 0.4);
-    g.addColorStop(0, '#FFFDF6'); g.addColorStop(0.65, '#FFF3DC'); g.addColorStop(1, '#EFD3A8');
-    ctx.beginPath(); ctx.ellipse(0, s * 0.06, s * 0.48, s * 0.40, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(20,10,15,0.18)';
+    ctx.beginPath(); ctx.ellipse(0, k * 0.42, k * 0.34, k * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    // 右上绿叶
+    ctx.save();
+    ctx.translate(k * 0.20, -k * 0.30); ctx.rotate(-0.5);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(k * 0.14, -k * 0.20, k * 0.36, -k * 0.04);
+    ctx.quadraticCurveTo(k * 0.16, k * 0.14, 0, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#6FCB5C'; ctx.fill();
+    ctx.strokeStyle = R.INK; ctx.lineWidth = Math.max(1.1, k * 0.055); ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.restore();
+    // 桃身
+    var g = ctx.createLinearGradient(-k * 0.22, -k * 0.36, k * 0.24, k * 0.40);
+    g.addColorStop(0, '#FFE6EA'); g.addColorStop(0.5, '#FFA9BC'); g.addColorStop(1, '#F0708F');
+    ctx.beginPath();
+    ctx.moveTo(0, -k * 0.34);
+    ctx.bezierCurveTo(k * 0.30, -k * 0.52, k * 0.58, -k * 0.14, k * 0.44, k * 0.14);
+    ctx.bezierCurveTo(k * 0.34, k * 0.36, k * 0.12, k * 0.44, 0, k * 0.38);
+    ctx.bezierCurveTo(-k * 0.12, k * 0.44, -k * 0.34, k * 0.36, -k * 0.44, k * 0.14);
+    ctx.bezierCurveTo(-k * 0.58, -k * 0.14, -k * 0.30, -k * 0.52, 0, -k * 0.34);
+    ctx.closePath();
     ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = R.INK; ctx.lineWidth = Math.max(1.6, s * 0.075); ctx.stroke();
-    // 顶部褶皱
-    ctx.strokeStyle = 'rgba(150,104,58,0.75)'; ctx.lineWidth = Math.max(1.2, s * 0.055); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-s * 0.14, -s * 0.20); ctx.quadraticCurveTo(0, -s * 0.42, s * 0.14, -s * 0.20); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, -s * 0.34); ctx.lineTo(0, -s * 0.20); ctx.stroke();
+    ctx.strokeStyle = R.INK; ctx.lineWidth = Math.max(1.5, k * 0.07); ctx.lineJoin = 'round'; ctx.stroke();
+    // 顶缝
+    ctx.strokeStyle = 'rgba(190,60,96,0.55)'; ctx.lineWidth = Math.max(1, k * 0.05); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -k * 0.32); ctx.quadraticCurveTo(k * 0.07, -k * 0.14, k * 0.01, k * 0.04); ctx.stroke();
     // 高光
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.beginPath(); ctx.ellipse(-s * 0.20, -s * 0.02, s * 0.10, s * 0.06, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.beginPath(); ctx.ellipse(-k * 0.20, -k * 0.08, k * 0.10, k * 0.055, -0.6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   };
 

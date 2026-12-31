@@ -180,7 +180,7 @@
 
     // 战斗结算
     Battle.update(G.units, G.enemies, dt, function (u, target, dmg) {
-      // 击杀奖励双方对称：防守方得馒头
+      // 击杀奖励双方对称：防守方得蟠桃
       if (target.hp <= 0) {
         if (target.side === 'p') {
           G.mantou += target.mantou;
@@ -286,7 +286,7 @@
       return;
     }
 
-    // 征兵：馒头够则整席替换5张
+    // 征兵：蟠桃够则整席替换5张
     if (R.inside(L.recruitBtn, x, y)) {
       var cost = Board.recruitCost(G.recruitCount);
       if (G.mantou >= cost) {
