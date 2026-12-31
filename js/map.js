@@ -116,7 +116,7 @@
   }
 
   // 可建造格随机分布：只取「紧贴双线路」的非路径格（ roadside 布阵才有防御覆盖），
-  // 己方半场 rows 5-9 内随机取 10-13 个；严格邻接不足时放宽到对角邻接
+  // 己方半场 rows 5-9 内随机取 11-14 个；严格邻接不足时放宽到对角邻接
   function genBuild(rnd, seenPath) {
     var near = [];   // 正交邻接路径
     var diag = [];   // 对角邻接路径（兜底）
@@ -144,7 +144,8 @@
       return list;
     }
     shuffle(near); shuffle(diag);
-    var want = 10 + Math.floor(rnd() * 4);
+    // 灵田数量 11~14 块（原 10~13 整体 +1~2，候选不足时按上限取满）
+    var want = 11 + Math.floor(rnd() * 4);
     var picked = near.slice(0, want);
     if (picked.length < want) picked = picked.concat(diag.slice(0, want - picked.length));
     return picked;
