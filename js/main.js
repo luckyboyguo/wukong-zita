@@ -17,6 +17,8 @@
   if (canvas.style) { canvas.style.width = VW + 'px'; canvas.style.height = VH + 'px'; }
   ctx.scale(DPR, DPR);
   A.canvasInstance = canvas;
+  // 浏览器分支须将画布挂载进文档；小游戏分支画布由平台直接提供，不挂载
+  if (!A.isMiniGame && document.body) document.body.appendChild(canvas);
 
   // ---- 布局常量（CSS 逻辑像素，禁止与物理像素混用）----
   var HUD_H = 56, BENCH_H = 118, MAP_PAD = 8;
