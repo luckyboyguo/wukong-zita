@@ -592,5 +592,79 @@
     return b && x >= b.x && x <= b.x + b.w && y <= b.y + b.h && y >= b.y;
   };
 
+  // ---- 弹道与命中特效：红金配色，与棒/耙/弩/鞭四兵器造型呼应 ----
+  // b = { type, x, y, t(0-1进度), len, dx, dy }；type 枚举见各分支
+  R.drawBullet = function (ctx, b) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(Math.atan2(b.dy || 0, b.dx || 1));
+    var len = b.len || 26;
+
+    if (b.type === 'bolt') {
+      // 弩箭：细杆+红金箭头+白羽尾
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-len * 0.9, 0); ctx.lineTo(-len * 0.2, 0); ctx.stroke();
+      ctx.fillStyle = C.COLORS.weaponRed; ctx.strokeStyle = '#7a2015'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.5, 0); ctx.lineTo(0, -4.5); ctx.lineTo(-len * 0.2, 0); ctx.lineTo(0, 4.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = C.COLORS.gold;
+      ctx.beginPath(); ctx.arc(len * 0.18, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+    } else if (b.type === 'rod') {
+      // 如意棒：红金横杆自旋飞行
+      ctx.rotate(b.t * 14);
+      ctx.fillStyle = C.COLORS.weaponRed; ctx.strokeStyle = '#7a2015'; ctx.lineWidth = 1.5;
+      R.roundRect(ctx, -len / 2, -4, len, 8, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = C.COLORS.gold;
+      R.roundRect(ctx, -len / 2, -5, len * 0.18, 10, 3); ctx.fill();
+      R.roundRect(ctx, len / 2 - len * 0.18, -5, len * 0.18, 10, 3); ctx.fill();
+    } else if (b.type === 'rake') {
+      // 九齿钉耙：金色耙头自旋
+      ctx.rotate(b.t * 10);
+      ctx.strokeStyle = C.COLORS.gold; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-len * 0.45, 0); ctx.lineTo(len * 0.15, 0); ctx.stroke();
+      ctx.lineWidth = 3;
+      for (var i = -1; i <= 1; i++) {
+        ctx.beginPath(); ctx.moveTo(len * 0.15, i * 5); ctx.lineTo(len * 0.5, i * 6.5); ctx.stroke();
+      }
+      ctx.fillStyle = C.COLORS.weaponRed;
+      ctx.beginPath(); ctx.arc(-len * 0.45, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+    } else if (b.type === 'whip') {
+      // 软鞭：金色S形拖尾+红鞭梢
+      ctx.strokeStyle = C.COLORS.gold; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-len, 0);
+      ctx.quadraticCurveTo(-len * 0.5, Math.sin(b.t * 22) * 10, 0, 0);
+      ctx.stroke();
+      ctx.fillStyle = C.COLORS.weaponRed;
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+    } else if (b.type === 'beam') {
+      // 悟空贯穿：金色光束（衰减透明）
+      ctx.globalAlpha = Math.max(0, 1 - b.t * 1.4);
+      ctx.fillStyle = C.COLORS.gold;
+      R.roundRect(ctx, 0, -5, len, 10, 5); ctx.fill();
+      ctx.fillStyle = '#FFF3C4';
+      R.roundRect(ctx, 0, -2, len, 4, 2); ctx.fill();
+    } else if (b.type === 'ring') {
+      // 八戒眩晕：扩散冲击波双环
+      ctx.globalAlpha = Math.max(0, 1 - b.t * 1.2);
+      ctx.strokeStyle = C.COLORS.gold; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(1, len * b.t * 2), 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = C.COLORS.weaponRed; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(1, len * b.t * 1.4), 0, Math.PI * 2); ctx.stroke();
+    } else if (b.type === 'crescent') {
+      // 沙僧斩杀：红色新月斩击
+      ctx.globalAlpha = Math.max(0, 1 - b.t * 1.5);
+      ctx.strokeStyle = C.COLORS.weaponRed; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 0, len * 0.6, -0.6 + b.t * 2.2, 0.9 + b.t * 2.2); ctx.stroke();
+    } else if (b.type === 'slash') {
+      // 近战命中：白色弧光
+      ctx.globalAlpha = Math.max(0, 1 - b.t * 2);
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 0, len * 0.5, -0.8, 0.8); ctx.stroke();
+    }
+    ctx.restore();
+  };
+
   ZY.R = R;
 })();

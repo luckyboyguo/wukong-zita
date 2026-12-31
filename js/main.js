@@ -394,20 +394,34 @@
       var s = L.cell * 0.86;
       if (u.kind === 'g') {
         R.mahjong(ctx, u.x, u.y, s, u.name[0], { gold: true, lv: 0 });
+      } else if (u.attackT > 0 && R.morphTile(ctx, u.x, u.y, s, u.ch, 's', u.attackT)) {
+        // 攻击瞬间：字牌变形为对应兵器（棒/耙/弩/鞭）
       } else {
         R.livingTile(ctx, u.x, u.y, s, u.ch, 'ally', G.t);
-        if (u.lv > 1) {
-          R.font(ctx, s * 0.24, true);
-          ctx.fillStyle = C.COLORS.textOutline;
-          ctx.textAlign = 'right';
-          ctx.fillText('Lv' + u.lv, u.x + s / 2, u.y - s * 0.55);
-        }
+      }
+      if (u.lv > 1) {
+        R.font(ctx, s * 0.24, true);
+        ctx.fillStyle = C.COLORS.textOutline;
+        ctx.textAlign = 'right';
+        ctx.fillText('Lv' + u.lv, u.x + s / 2, u.y - s * 0.55);
       }
     });
     G.enemies.forEach(function (en) {
       if (en.spawnDelay > 0) return;
       R.livingTile(ctx, en.x, en.y, L.cell * en.size, en.ch, 'enemy', G.t);
+      // 血条
+      var bw = L.cell * en.size * 0.8;
+      ctx.fillStyle = 'rgba(45,42,50,0.5)';
+      ctx.fillRect(en.x - bw / 2, en.y - L.cell * en.size * 0.62, bw, 4);
+      ctx.fillStyle = C.COLORS.heart;
+      ctx.fillRect(en.x - bw / 2, en.y - L.cell * en.size * 0.62, bw * Math.max(0, en.hp / en.maxHp), 4);
     });
+  }
+
+  // 弹道与特效（红金配色，见 render.js R.drawBullet）
+  function drawEffects() {
+    Battle.bullets.forEach(function (b) { R.drawBullet(ctx, b); });
+    Battle.fx.forEach(function (b) { R.drawBullet(ctx, b); });
   }
 
   function drawBench() {
@@ -463,6 +477,7 @@
     } else if (UI.scene === 'battle') {
       drawMap();
       drawUnits();
+      drawEffects();
       UI.drawHUD(ctx, VW, VH, G);
       drawBench();
       drawDrag();
