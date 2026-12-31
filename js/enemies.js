@@ -1,10 +1,22 @@
-// 敌军沿路寻径、双方同波、漏怪扣心
+// 敌人：双方同波刷怪、沿 map.js 路径格逐格平滑移动、抵达守将扣一颗红心
 (function () {
   var root = (typeof GameGlobal !== 'undefined') ? GameGlobal
     : (typeof window !== 'undefined') ? window : globalThis;
   var ZY = root.ZY = root.ZY || {};
   var C = ZY.C;
+  var M = ZY.Map;
   var E = {};
+
+  // 路径像素点缓存：以 pathOf 返回的数组引用为失效键（地图重置时引用变化）
+  var ptsCache = {};
+  function pathPts(side) {
+    var ref = M.pathOf(side);
+    var hit = ptsCache[side];
+    if (hit && hit.ref === ref) return hit.pts;
+    var pts = M.pathPoints(side);
+    ptsCache[side] = { ref: ref, pts: pts };
+    return pts;
+  }
 
   function pickEnemyType(wave) {
     if (wave % 5 === 0) return 'boss';
@@ -13,8 +25,9 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  E.spawnWave = function (wave, side, pathCells) {
+  E.spawnWave = function (wave, side) {
     var count = Math.min(3 + Math.floor(wave / 2), 8);
+    var start = pathPts(side)[0];
     var enemies = [];
     for (var i = 0; i < count; i++) {
       var type = pickEnemyType(wave);
@@ -30,30 +43,53 @@
         size: def.size,
         boss: !!def.boss,
         side: side,
-        pathIndex: 0,
-        progress: 0,
+        seg: 0,          // 当前所处路径段索引
+        segT: 0,         // 段内插值比例 0-1
+        x: start.x, y: start.y,
         spawnDelay: i * 0.5,
-        alive: true
+        stunT: 0, slowT: 0,
+        dead: false
       });
     }
     return enemies;
   };
 
-  E.update = function (enemies, pathCells, dt, onBreach) {
+  // 逐格平滑移动：spd 语义为「格/秒」，段长=1格；返回存活敌人列表
+  E.update = function (enemies, dt, onBreach) {
     enemies.forEach(function (en) {
-      if (!en.alive) return;
+      if (en.dead) return;
       if (en.spawnDelay > 0) { en.spawnDelay -= dt; return; }
-      en.progress += en.spd * dt * 0.5;
-      if (en.progress >= 1) {
-        en.progress = 0;
-        en.pathIndex++;
-        if (en.pathIndex >= pathCells.length) {
-          en.alive = false;
-          if (onBreach) onBreach(en);
+      if (en.stunT > 0) { en.stunT -= dt; return; }
+
+      var pts = pathPts(en.side);
+      var move = en.spd * ZY.L.cell * dt * (en.slowT > 0 ? 0.5 : 1);
+      if (en.slowT > 0) en.slowT -= dt;
+
+      while (move > 0 && en.seg < pts.length - 1) {
+        var a = pts[en.seg], b = pts[en.seg + 1];
+        var segLen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        var remain = (1 - en.segT) * segLen;
+        if (move < remain) {
+          en.segT += move / segLen;
+          move = 0;
+        } else {
+          move -= remain;
+          en.seg++;
+          en.segT = 0;
         }
       }
+      var p1 = pts[en.seg];
+      var p2 = pts[Math.min(en.seg + 1, pts.length - 1)];
+      en.x = p1.x + (p2.x - p1.x) * en.segT;
+      en.y = p1.y + (p2.y - p1.y) * en.segT;
+
+      // seg 到达最后一段索引即抵达守将（此时插值点已钳制在终点格中心）
+      if (en.seg >= pts.length - 1) {
+        en.dead = true;
+        if (onBreach) onBreach(en);
+      }
     });
-    return enemies.filter(function (en) { return en.alive; });
+    return enemies.filter(function (en) { return !en.dead; });
   };
 
   ZY.Enemies = E;

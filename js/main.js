@@ -71,34 +71,9 @@
       shakeP: 0,
       shakeE: 0,
       aiTimer: 2,
-      pathCache: null,
       t: 0
     };
-    cachePaths();
     UI.scene = 'battle';
-  }
-
-  // 路径像素点与累计长度缓存（供敌人插值行进）
-  function cachePaths() {
-    function build(side) {
-      var pts = M.pathPoints(side);
-      var cum = [0];
-      for (var i = 1; i < pts.length; i++) {
-        cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
-      }
-      return { pts: pts, cum: cum, total: cum[cum.length - 1] };
-    }
-    G.pathCache = { p: build('p'), e: build('e') };
-  }
-
-  function pointAt(cache, dist) {
-    if (dist <= 0) return cache.pts[0];
-    if (dist >= cache.total) return cache.pts[cache.pts.length - 1];
-    var i = 1;
-    while (cache.cum[i] < dist) i++;
-    var t = (dist - cache.cum[i - 1]) / (cache.cum[i] - cache.cum[i - 1]);
-    var a = cache.pts[i - 1], b = cache.pts[i];
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
   }
 
   function unitAt(c, r) {
@@ -160,22 +135,10 @@
       G.restT = 3;
     }
 
-    // 敌人沿路径插值行进（第4项将改为 enemies.js 逐格平滑移动）
-    G.enemies.forEach(function (en) {
-      if (en.spawnDelay > 0) { en.spawnDelay -= dt; return; }
-      if (en.stunT > 0) { en.stunT -= dt; return; }
-      // 速度语义：spd 为「格/秒」，换算为像素距离沿路径累计（约 12 格路径走 11-16 秒）
-      en.dist = (en.dist || 0) + en.spd * L.cell * dt;
-      var cache = G.pathCache[en.side];
-      en.progress = en.dist / cache.total;
-      var pt = pointAt(cache, en.dist);
-      en.x = pt.x; en.y = pt.y;
-      if (en.progress >= 1) {
-        en.dead = true;
-        if (en.side === 'p') { G.hearts--; G.shakeP = 0.5; } else { G.aiHearts--; G.shakeE = 0.5; }
-      }
+    // 敌人沿路径格逐格平滑移动（enemies.js），漏怪扣心
+    G.enemies = Enemies.update(G.enemies, dt, function (en) {
+      if (en.side === 'p') { G.hearts--; G.shakeP = 0.5; } else { G.aiHearts--; G.shakeE = 0.5; }
     });
-    G.enemies = G.enemies.filter(function (en) { return !en.dead; });
     if (G.hearts <= 0) { endMatch(false); return; }
     if (G.aiHearts <= 0) { endMatch(true); return; }
 
