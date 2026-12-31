@@ -201,13 +201,15 @@
   // 像素坐标换算（依赖 ZY.L 布局，main.js 计算后可用）
   M.cellCenter = function (c, r) {
     var L = ZY.L;
-    return { x: L.mapX + c * L.cell + L.cell / 2, y: L.mapY + r * L.cell + L.cell / 2 };
+    var cw = L.cellW || L.cell, ch = L.cellH || L.cell;
+    return { x: L.mapX + c * cw + cw / 2, y: L.mapY + r * ch + ch / 2 };
   };
 
   M.cellAt = function (x, y) {
     var L = ZY.L;
-    var c = Math.floor((x - L.mapX) / L.cell);
-    var r = Math.floor((y - L.mapY) / L.cell);
+    var cw = L.cellW || L.cell, ch = L.cellH || L.cell;
+    var c = Math.floor((x - L.mapX) / cw);
+    var r = Math.floor((y - L.mapY) / ch);
     if (c < 0 || c >= M.COLS || r < 0 || r >= M.ROWS) return null;
     return { c: c, r: r };
   };
@@ -215,8 +217,9 @@
   // 带容差的建造格判定：返回距触点最近的己方 build 格
   M.buildCellAt = function (x, y, side) {
     var L = ZY.L;
-    var c = Math.floor((x - L.mapX) / L.cell);
-    var r = Math.floor((y - L.mapY) / L.cell);
+    var cw = L.cellW || L.cell, ch = L.cellH || L.cell;
+    var c = Math.floor((x - L.mapX) / cw);
+    var r = Math.floor((y - L.mapY) / ch);
     var candidates = [
       [c, r], [c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1],
       [c - 1, r - 1], [c + 1, r - 1], [c - 1, r + 1], [c + 1, r + 1]

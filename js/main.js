@@ -22,10 +22,10 @@
   if (!A.isMiniGame && document.body) document.body.appendChild(canvas);
 
   // ---- 布局常量（CSS 逻辑像素，禁止与物理像素混用）----
-  var HUD_H = 64, BENCH_H = 116, MAP_PAD = 8;
+  var HUD_H = 64, BENCH_H = 90, MAP_PAD = 8;
   var L = ZY.L = {
-    mapX: 0, mapY: 0, cell: 40, boardW: 0, boardH: 0,
-    bench: { x: 0, y: 0, slotW: 0, slotH: 0, gap: 6, tray: null, trayY: 0, trayH: 0 },
+    mapX: 0, mapY: 0, cell: 40, cellW: 40, cellH: 40, boardW: 0, boardH: 0,
+    bench: { x: 0, y: 0, slotW: 0, slotH: 0, gap: 4, tray: null, trayY: 0, trayH: 0 },
     recruitBtn: { x: 0, y: 0, w: 86, h: 54 },
     pauseBtn: { x: 0, y: 0, w: 44, h: 44 },
     hudH: HUD_H, benchH: BENCH_H
@@ -34,23 +34,26 @@
   function layout() {
     var w = VW, h = VH;
     var availH = h - HUD_H - BENCH_H - MAP_PAD * 2;
-    L.cell = Math.floor(Math.min((w - MAP_PAD * 2) / M.COLS, availH / M.ROWS));
-    L.boardW = L.cell * M.COLS;
-    L.boardH = L.cell * M.ROWS;
-    L.mapX = Math.floor((w - L.boardW) / 2);
-    L.mapY = Math.floor(HUD_H + MAP_PAD + (availH - L.boardH) / 2);
+    // 格子按可用区域横向/纵向分别撑满（8 列 x 10 行），棋盘铺满 HUD 与备战席之间的中段
+    L.cellW = (w - MAP_PAD * 2) / M.COLS;
+    L.cellH = availH / M.ROWS;
+    L.cell = Math.min(L.cellW, L.cellH); // 字牌/特效尺寸基准取较小边
+    L.boardW = L.cellW * M.COLS;
+    L.boardH = L.cellH * M.ROWS;
+    L.mapX = MAP_PAD;
+    L.mapY = HUD_H + MAP_PAD;
 
-    // 备战席：木托盘 + 5 卡槽 + 征兵按钮
+    // 备战席：木托盘 + 5 个正方形卡槽 + 征兵按钮（卡槽与字牌等宽，牌面贴框）
     var trayY = h - BENCH_H + 4, trayH = BENCH_H - 10;
     L.bench.tray = { x: 8, y: trayY, w: w - 16, h: trayH };
     L.bench.trayY = trayY; L.bench.trayH = trayH;
-    var btnW = 86, btnH = 54;
-    L.recruitBtn = { x: w - 8 - 10 - btnW, y: trayY + 12, w: btnW, h: btnH };
-    L.bench.x = 18;
-    L.bench.gap = 6;
+    var btnW = 86, btnH = 50;
+    L.recruitBtn = { x: w - 8 - 10 - btnW, y: trayY + 5, w: btnW, h: btnH };
+    L.bench.x = 14;
+    L.bench.gap = 4;
     var slotsW = (L.recruitBtn.x - 8) - L.bench.x;
     L.bench.slotW = Math.floor((slotsW - 4 * L.bench.gap) / 5);
-    L.bench.slotH = Math.min(68, trayH - 24);
+    L.bench.slotH = L.bench.slotW;
     L.bench.y = trayY + Math.floor((trayH - L.bench.slotH) / 2);
     L.pauseBtn = { x: w - 52, y: 10, w: 44, h: 44 };
   }
@@ -483,12 +486,12 @@
       var ok = false;
       if (!occ && (card.kind === 's' || card.kind === 'g')) ok = true;
       if (occ && (!d.unit || occ !== d.unit) && Board.combineUnit(occ, { kind: 's', ch: card.ch, lv: card.lv })) ok = true;
-      var x = L.mapX + cell.c * L.cell, y = L.mapY + cell.r * L.cell;
+      var x = L.mapX + cell.c * L.cellW, y = L.mapY + cell.r * L.cellH;
       ctx.save();
       ctx.strokeStyle = ok ? '#FFE066' : 'rgba(255,224,102,0.45)';
       ctx.lineWidth = 3 + pulse * 1.4;
       ctx.lineJoin = 'round';
-      R.roundRect(ctx, x + 2, y + 2, L.cell - 4, L.cell - 4, 9);
+      R.roundRect(ctx, x + 2, y + 2, L.cellW - 4, L.cellH - 4, 9);
       ctx.stroke();
       ctx.restore();
     }
@@ -512,7 +515,7 @@
     }
 
     // 拖拽中的牌
-    var s = d.src === 'bench' ? Math.min(L.bench.slotW, L.bench.slotH) * 0.9 : L.cell * 0.9;
+    var s = d.src === 'bench' ? L.bench.slotW - 1 : L.cell * 0.9;
     var dy = d.y - 10;
     if (d.src === 'bench') {
       UI.drawCardTile(ctx, d.card, d.x, dy, s);

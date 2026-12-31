@@ -176,10 +176,11 @@
     g.restore();
   }
 
-  function drawPathRibbon(g, map, cell, th, side) {
+  function drawPathRibbon(g, map, cw, ch, th, side) {
+    var cell = cw;
     var raw = map.pathOf(side);
     if (raw.length < 2) return;
-    var pts = raw.map(function (p) { return { x: p[0] * cell + cell / 2, y: p[1] * cell + cell / 2 }; });
+    var pts = raw.map(function (p) { return { x: p[0] * cw + cw / 2, y: p[1] * ch + ch / 2 }; });
     function trace() {
       g.beginPath();
       for (var i = 0; i < pts.length; i++) {
@@ -242,9 +243,10 @@
     g.restore();
   }
 
-  function renderBoard(g, W, H, cell, map) {
+  function renderBoard(g, W, H, cw, ch, map) {
     var th = R.theme();
     var rnd = srand((map.gen || 1) * 977 + 31);
+    var cell = Math.min(cw, ch); // 线宽/灵田/传送门等方形元素以较小边为基准，宽屏横向拉伸时也不越格
     var rad = 22;
 
     // 外投影 + 底色
@@ -275,21 +277,21 @@
     // 每格地表点缀
     for (var r = 0; r < map.ROWS; r++) {
       for (var c = 0; c < map.COLS; c++) {
-        drawGroundDeco(g, th.deco, c * cell + cell / 2, r * cell + cell / 2, cell, rnd);
+        drawGroundDeco(g, th.deco, c * cw + cw / 2, r * ch + ch / 2, cell, rnd);
       }
     }
 
     // 双向路径 + 入口妖洞
     ['p', 'e'].forEach(function (side) {
-      drawPathRibbon(g, map, cell, th, side);
+      drawPathRibbon(g, map, cw, ch, th, side);
       var sp = map.spawnOf(side);
-      drawPortal(g, sp[0] * cell + cell / 2, sp[1] * cell + cell / 2, cell, th);
+      drawPortal(g, sp[0] * cw + cw / 2, sp[1] * ch + ch / 2, cell, th);
     });
 
     // 灵田建造格
     ['p', 'e'].forEach(function (side) {
       map.buildOf(side).forEach(function (p) {
-        drawPad(g, p[0] * cell + cell / 2, p[1] * cell + cell / 2, cell, th);
+        drawPad(g, p[0] * cw + cw / 2, p[1] * ch + ch / 2, cell, th);
       });
     });
 
@@ -319,15 +321,16 @@
   // 静态棋盘绘制入口：按主题/布局/格宽/DPR 缓存到离屏画布
   R.drawBoard = function (ctx, L, map, dpr) {
     var dpr = dpr || ZY.DPR || 1;
-    var key = map.themeKey + '|' + (map.gen || 0) + '|' + L.cell + '|' + dpr;
+    var cw = L.cellW || L.cell, ch = L.cellH || L.cell;
+    var key = map.themeKey + '|' + (map.gen || 0) + '|' + cw + 'x' + ch + '|' + dpr;
     if (!boardCache || boardCache.key !== key) {
-      var W = map.COLS * L.cell, H = map.ROWS * L.cell, pad = 10;
+      var W = map.COLS * cw, H = map.ROWS * ch, pad = 10;
       var cnv = A.createOffCanvas(Math.ceil((W + pad * 2) * dpr), Math.ceil((H + pad * 2) * dpr));
       if (!cnv) return;
       var g = cnv.getContext('2d');
       g.scale(dpr, dpr);
       g.translate(pad, pad);
-      renderBoard(g, W, H, L.cell, map);
+      renderBoard(g, W, H, cw, ch, map);
       boardCache = { key: key, cnv: cnv, pad: pad, w: W + pad * 2, h: H + pad * 2 };
     }
     ctx.drawImage(boardCache.cnv, L.mapX - boardCache.pad, L.mapY - boardCache.pad, boardCache.w, boardCache.h);

@@ -63,7 +63,8 @@
       if (en.stunT > 0) { en.stunT -= dt; return; }
 
       var pts = pathPts(en.side);
-      var move = en.spd * ZY.L.cell * dt * (en.slowT > 0 ? 0.5 : 1);
+      // 以格高为步进基准：矩形格（纵向更高）下保持与原方形格一致的「格/秒」节奏
+      var move = en.spd * (ZY.L.cellH || ZY.L.cell) * dt * (en.slowT > 0 ? 0.5 : 1);
       if (en.slowT > 0) en.slowT -= dt;
 
       while (move > 0 && en.seg < pts.length - 1) {

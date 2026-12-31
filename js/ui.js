@@ -301,8 +301,9 @@
 
       var card = G.bench[i];
       if (card && !(G.drag && G.drag.src === 'bench' && G.drag.idx === i)) {
-        var s = Math.min(sw, sh) * 0.90;
-        drawCardTile(ctx, card, sx + sw / 2, sy + sh / 2, s);
+        // 牌面宽度与卡槽内框一致，纵向按牌体视觉中心（-0.03s）对齐
+        var s = Math.min(sw, sh) - 1;
+        drawCardTile(ctx, card, sx + sw / 2, sy + sh / 2 + s * 0.03, s);
       }
     }
 
