@@ -291,13 +291,17 @@
       }
     }
 
-    // 双向双线路径（每侧两条路线，末段汇入守将）+ 两处入口妖洞
+    // 双向分叉路径（每侧两条路线共用同一个入口格，末段汇入守将）+ 每侧一处入口妖洞
     ['p', 'e'].forEach(function (side) {
       var routes = map.routesOf ? map.routesOf(side) : [map.pathOf(side)];
       routes.forEach(function (rt) { drawPathRibbon(g, rt, cw, ch, th); });
+      var drawnPortal = {};
       routes.forEach(function (rt) {
         if (!rt || !rt.length) return;
         var sp = rt[0];
+        var pk = sp[0] + '_' + sp[1];
+        if (drawnPortal[pk]) return; // 两条路线共用入口格，只画一个妖洞
+        drawnPortal[pk] = 1;
         drawPortal(g, sp[0] * cw + cw / 2, sp[1] * ch + ch / 2, cell, th);
       });
     });
