@@ -1,4 +1,4 @@
-// 主循环、布局、地图绘制、触摸交互（征兵/拖拽布阵/合并）、波次驱动、AI对手、场景状态机
+// 主循环、布局、绘制调度、触摸交互（征兵/拖拽布阵/合并）、波次驱动、AI对手、场景状态机
 (function () {
   var root = (typeof GameGlobal !== 'undefined') ? GameGlobal
     : (typeof window !== 'undefined') ? window : globalThis;
@@ -17,15 +17,16 @@
   if (canvas.style) { canvas.style.width = VW + 'px'; canvas.style.height = VH + 'px'; }
   ctx.scale(DPR, DPR);
   A.canvasInstance = canvas;
+  ZY.DPR = DPR;
   // 浏览器分支须将画布挂载进文档；小游戏分支画布由平台直接提供，不挂载
   if (!A.isMiniGame && document.body) document.body.appendChild(canvas);
 
   // ---- 布局常量（CSS 逻辑像素，禁止与物理像素混用）----
-  var HUD_H = 56, BENCH_H = 118, MAP_PAD = 8;
+  var HUD_H = 64, BENCH_H = 116, MAP_PAD = 8;
   var L = ZY.L = {
-    mapX: 0, mapY: 0, cell: 40,
-    bench: { x: 0, y: 0, slotW: 0, slotH: 0, gap: 10 },
-    recruitBtn: { x: 0, y: 0, w: 88, h: 56 },
+    mapX: 0, mapY: 0, cell: 40, boardW: 0, boardH: 0,
+    bench: { x: 0, y: 0, slotW: 0, slotH: 0, gap: 6, tray: null, trayY: 0, trayH: 0 },
+    recruitBtn: { x: 0, y: 0, w: 86, h: 54 },
     pauseBtn: { x: 0, y: 0, w: 44, h: 44 },
     hudH: HUD_H, benchH: BENCH_H
   };
@@ -34,17 +35,24 @@
     var w = VW, h = VH;
     var availH = h - HUD_H - BENCH_H - MAP_PAD * 2;
     L.cell = Math.floor(Math.min((w - MAP_PAD * 2) / M.COLS, availH / M.ROWS));
-    L.mapX = Math.floor((w - L.cell * M.COLS) / 2);
-    L.mapY = Math.floor(HUD_H + MAP_PAD + (availH - L.cell * M.ROWS) / 2);
-    // 备战席：5 卡槽 + 征兵按钮
-    var btnW = 88, gap = L.bench.gap;
-    var slotsW = w - 24 - btnW - gap - 4 * gap;
-    L.bench.y = h - BENCH_H + 14;
-    L.bench.slotW = Math.floor(slotsW / 5);
-    L.bench.slotH = BENCH_H - 34;
-    L.bench.x = 12;
-    L.recruitBtn = { x: w - 12 - btnW, y: L.bench.y + (L.bench.slotH - 56) / 2, w: btnW, h: 56 };
-    L.pauseBtn = { x: w - 56, y: 8, w: 44, h: 44 };
+    L.boardW = L.cell * M.COLS;
+    L.boardH = L.cell * M.ROWS;
+    L.mapX = Math.floor((w - L.boardW) / 2);
+    L.mapY = Math.floor(HUD_H + MAP_PAD + (availH - L.boardH) / 2);
+
+    // 备战席：木托盘 + 5 卡槽 + 征兵按钮
+    var trayY = h - BENCH_H + 4, trayH = BENCH_H - 10;
+    L.bench.tray = { x: 8, y: trayY, w: w - 16, h: trayH };
+    L.bench.trayY = trayY; L.bench.trayH = trayH;
+    var btnW = 86, btnH = 54;
+    L.recruitBtn = { x: w - 8 - 10 - btnW, y: trayY + 12, w: btnW, h: btnH };
+    L.bench.x = 18;
+    L.bench.gap = 6;
+    var slotsW = (L.recruitBtn.x - 8) - L.bench.x;
+    L.bench.slotW = Math.floor((slotsW - 4 * L.bench.gap) / 5);
+    L.bench.slotH = Math.min(68, trayH - 24);
+    L.bench.y = trayY + Math.floor((trayH - L.bench.slotH) / 2);
+    L.pauseBtn = { x: w - 52, y: 10, w: 44, h: 44 };
   }
 
   // ---- 对局状态 ----
@@ -73,8 +81,11 @@
       shakeP: 0,
       shakeE: 0,
       aiTimer: 2,
-      t: 0
+      t: 0,
+      floaters: [],
+      banner: null
     };
+    UI.nanSelected = null;
     UI.scene = 'battle';
   }
 
@@ -107,6 +118,12 @@
       .concat(Enemies.spawnWave(G.wave, 'p'))
       .concat(Enemies.spawnWave(G.wave, 'e'));
     G.waveState = 'fighting';
+    var boss = (G.wave % 5 === 0);
+    G.banner = {
+      text: '第 ' + G.wave + ' 波',
+      sub: boss ? '牛魔王现身！' : '妖军来袭',
+      t: 0, dur: 1.5, boss: boss
+    };
   }
 
   function endMatch(win) {
@@ -120,6 +137,17 @@
     G.t += dt;
     if (G.shakeP > 0) G.shakeP -= dt;
     if (G.shakeE > 0) G.shakeE -= dt;
+
+    // 飘字与横幅计时
+    for (var fi = G.floaters.length - 1; fi >= 0; fi--) {
+      var fl = G.floaters[fi];
+      fl.t += dt; fl.y -= 24 * dt;
+      if (fl.t >= fl.dur) G.floaters.splice(fi, 1);
+    }
+    if (G.banner) {
+      G.banner.t += dt;
+      if (G.banner.t >= G.banner.dur) G.banner = null;
+    }
 
     // 波次调度
     if (G.waveState === 'rest') {
@@ -135,6 +163,7 @@
       G.aiMantou += bonus;
       G.waveState = 'rest';
       G.restT = 3;
+      G.floaters.push({ text: '+' + bonus, x: 58, y: 54, t: 0, dur: 0.9, color: '#FFE066', fs: 16 });
     }
 
     // 敌人沿路径格逐格平滑移动（enemies.js），漏怪扣心
@@ -148,8 +177,10 @@
     Battle.update(G.units, G.enemies, dt, function (u, target, dmg) {
       // 击杀奖励双方对称：防守方得馒头
       if (target.hp <= 0) {
-        if (target.side === 'p') G.mantou += target.mantou;
-        else G.aiMantou += target.mantou;
+        if (target.side === 'p') {
+          G.mantou += target.mantou;
+          G.floaters.push({ text: '+' + target.mantou, x: target.x, y: target.y - 10, t: 0, dur: 0.8, color: '#FFE066', fs: 15 });
+        } else G.aiMantou += target.mantou;
       }
     }, function (u, target, skill) {
       if (skill === 'stun') target.stunT = Math.max(target.stunT || 0, 1.0);
@@ -223,19 +254,21 @@
     var x = t.clientX, y = t.clientY;
 
     if (UI.scene === 'start') {
-      if (R.inside({ x: VW / 2 - 90, y: VH * 0.55, w: 180, h: 60 }, x, y)) newGame();
-      else if (R.inside({ x: VW / 2 - 90, y: VH * 0.65, w: 180, h: 60 }, x, y)) UI.scene = 'nanRoad';
+      if (R.inside(UI.hot.start, x, y)) newGame();
+      else if (R.inside(UI.hot.road, x, y)) { UI.nanSelected = null; UI.scene = 'nanRoad'; }
       return;
     }
     if (UI.scene === 'nanRoad') {
-      if (R.inside({ x: VW / 2 - 70, y: VH - 90, w: 140, h: 50 }, x, y)) UI.scene = 'start';
+      if (R.inside(UI.hot.nanBack, x, y)) { UI.scene = 'start'; return; }
+      var node = R.hitTestNanRoad(x, y);
+      if (node) { UI.nanSelected = node; }
       return;
     }
     if (UI.scene === 'settle') {
-      if (R.inside({ x: VW / 2 - 90, y: VH * 0.6, w: 180, h: 56 }, x, y)) UI.scene = 'start';
+      if (R.inside(UI.hot.settle, x, y)) UI.scene = 'start';
       return;
     }
-    if (UI.scene !== 'battle' || G.over) return;
+    if (UI.scene !== 'battle' || !G || G.over) return;
 
     if (R.inside(L.pauseBtn, x, y)) { G.paused = !G.paused; return; }
     if (G.paused) {
@@ -349,103 +382,170 @@
   });
 
   // ---- 绘制 ----
-  function drawMap() {
-    for (var r = 0; r < M.ROWS; r++) {
-      for (var c = 0; c < M.COLS; c++) {
-        var x = L.mapX + c * L.cell, y = L.mapY + r * L.cell;
-        var type = M.cellTypeAt(c, r);
-        if (type === 'path') R.tilePath(ctx, x, y, L.cell, c * 31 + r * 7 + 1);
-        else if (type === 'build_p' || type === 'build_e') R.tileWhite(ctx, x, y, L.cell);
-        else R.tileGreen(ctx, x, y, L.cell, c * 13 + r * 17 + 3);
-      }
-    }
-    // 守将（双方）：红心+金箍
+  function drawGuards() {
     var pa = M.adouOf('p'), ea = M.adouOf('e');
     var pc = M.cellCenter(pa[0], pa[1]), ec = M.cellCenter(ea[0], ea[1]);
-    R.monk(ctx, ec.x, ec.y, L.cell * 0.9, G.aiHearts, C.ECON.hearts, G.shakeE > 0, G.t);
-    R.monk(ctx, pc.x, pc.y, L.cell * 0.9, G.hearts, C.ECON.hearts, G.shakeP > 0, G.t);
+    var bounds = { x0: L.mapX, x1: L.mapX + L.boardW };
+    R.guard(ctx, ec.x, ec.y, L.cell * 0.94, 'e', G.aiHearts, C.ECON.hearts, G.shakeE > 0, G.t, ea[1] === 0, bounds);
+    R.guard(ctx, pc.x, pc.y, L.cell * 0.94, 'p', G.hearts, C.ECON.hearts, G.shakeP > 0, G.t, pa[1] === 0, bounds);
   }
 
   function drawUnits() {
+    // 场上单位
     G.units.forEach(function (u) {
-      var s = L.cell * 0.86;
+      var s = L.cell * 0.84;
       if (u.kind === 'g') {
-        R.mahjong(ctx, u.x, u.y, s, u.name[0], { gold: true, lv: 0 });
-      } else if (u.attackT > 0 && R.morphTile(ctx, u.x, u.y, s, u.ch, 's', u.attackT)) {
+        R.tile(ctx, u.x, u.y, s, u.name[0], { kind: 'general' });
+      } else if (u.attackT > 0 && R.weaponAttack(ctx, u.x, u.y, L.cell * 0.94, u.ch, u.attackT)) {
         // 攻击瞬间：字牌变形为对应兵器（棒/耙/弩/鞭）
       } else {
-        R.livingTile(ctx, u.x, u.y, s, u.ch, 'ally', G.t);
-      }
-      if (u.lv > 1) {
-        R.font(ctx, s * 0.24, true);
-        ctx.fillStyle = C.COLORS.textOutline;
-        ctx.textAlign = 'right';
-        ctx.fillText('Lv' + u.lv, u.x + s / 2, u.y - s * 0.55);
+        var k = u.side === 'p' ? 'ally' : 'enemy';
+        R.tile(ctx, u.x, u.y, s, u.ch, { kind: k, lv: u.lv });
       }
     });
-    G.enemies.forEach(function (en) {
+    // 敌军
+    G.enemies.forEach(function (en, idx) {
       if (en.spawnDelay > 0) return;
-      R.livingTile(ctx, en.x, en.y, L.cell * en.size, en.ch, 'enemy', G.t);
+      var s = L.cell * Math.max(0.72, en.size);
+      var wob = Math.sin(G.t * 7 + idx * 1.3 + en.seg) * 0.055;
+      R.tile(ctx, en.x, en.y, s, en.ch, { kind: en.boss ? 'boss' : 'enemy', rot: wob });
       // 血条
-      var bw = L.cell * en.size * 0.8;
-      ctx.fillStyle = 'rgba(45,42,50,0.5)';
-      ctx.fillRect(en.x - bw / 2, en.y - L.cell * en.size * 0.62, bw, 4);
-      ctx.fillStyle = C.COLORS.heart;
-      ctx.fillRect(en.x - bw / 2, en.y - L.cell * en.size * 0.62, bw * Math.max(0, en.hp / en.maxHp), 4);
+      var bw = Math.max(22, s * 0.9), bh = en.boss ? 6 : 4.5;
+      var bx = en.x - bw / 2, by = Math.max(L.mapY + 8, en.y - s * 0.70 - (en.boss ? 10 : 4));
+      R.roundRect(ctx, bx - 1, by - 1, bw + 2, bh + 2, (bh + 2) / 2);
+      ctx.fillStyle = 'rgba(30,18,26,0.78)'; ctx.fill();
+      var ratio = Math.max(0, Math.min(1, en.hp / en.maxHp));
+      if (ratio > 0) {
+        R.roundRect(ctx, bx, by, Math.max(bh, bw * ratio), bh, bh / 2);
+        ctx.fillStyle = en.boss ? '#FFD15C' : '#FF6B5E';
+        ctx.fill();
+      }
     });
   }
 
-  // 弹道与特效（红金配色，见 render.js R.drawBullet）
+  // 弹道与特效（见 render.js R.drawBullet）
   function drawEffects() {
     Battle.bullets.forEach(function (b) { R.drawBullet(ctx, b); });
     Battle.fx.forEach(function (b) { R.drawBullet(ctx, b); });
   }
 
+  function drawFloaters() {
+    G.floaters.forEach(function (f) {
+      var k = f.t / f.dur;
+      ctx.save();
+      ctx.globalAlpha = k < 0.7 ? 1 : Math.max(0, (1 - k) / 0.3);
+      R.font(ctx, f.fs || 15, true);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = R.INK; ctx.lineWidth = 4;
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color || '#FFE066';
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    });
+  }
+
+  function drawBanner() {
+    var b = G.banner; if (!b) return;
+    var k = b.t / b.dur;
+    var alpha = k < 0.12 ? k / 0.12 : (k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1);
+    var scale = 0.86 + 0.14 * Math.min(1, k / 0.15);
+    var cy = L.mapY + L.boardH * 0.5;
+    var bw = Math.min(VW - 40, 290), bh = b.boss ? 88 : 76;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(VW / 2, cy);
+    ctx.scale(scale, scale);
+    R.roundRect(ctx, -bw / 2, -bh / 2 + 4, bw, bh, 20);
+    ctx.fillStyle = 'rgba(30,16,24,0.35)'; ctx.fill();
+    R.roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 20);
+    ctx.fillStyle = b.boss ? 'rgba(66,28,40,0.94)' : 'rgba(255,249,236,0.95)'; ctx.fill();
+    ctx.strokeStyle = b.boss ? '#FFC93C' : R.INK; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    R.font(ctx, 26, true);
+    ctx.fillStyle = b.boss ? '#FFD15C' : R.INK;
+    ctx.fillText(b.text, 0, -2);
+    R.font(ctx, 15, true); ctx.fillStyle = b.boss ? '#FFE9C9' : '#C2542F';
+    ctx.fillText(b.sub, 0, 24);
+    ctx.restore();
+  }
+
   function drawDrag() {
     if (!G.drag) return;
     var d = G.drag;
-    // 高亮目标建造格
-    var cell = M.buildCellAt(d.x, d.y, 'p');
-    if (cell && !unitAt(cell.c, cell.r)) {
-      var x = L.mapX + cell.c * L.cell, y = L.mapY + cell.r * L.cell;
-      ctx.strokeStyle = C.COLORS.gold;
-      ctx.lineWidth = 4;
-      R.roundRect(ctx, x + 3, y + 3, L.cell - 6, L.cell - 6, 8);
-      ctx.stroke();
-    }
+    var pulse = 0.5 + 0.5 * Math.sin(G.t * 8);
     var card = d.src === 'bench' ? d.card : { kind: 's', ch: d.unit.ch, lv: d.unit.lv };
-    var s = L.cell * 0.8;
-    R.mahjong(ctx, d.x, d.y, s, card.ch || (card.name ? card.name[0] : ''), { gold: card.kind === 'f' || card.kind === 'g', lv: card.lv, hl: true, alpha: 0.85 });
+
+    // 建造格高亮
+    var cell = M.buildCellAt(d.x, d.y, 'p');
+    if (cell) {
+      var occ = unitAt(cell.c, cell.r);
+      var ok = false;
+      if (!occ && (card.kind === 's' || card.kind === 'g')) ok = true;
+      if (occ && (!d.unit || occ !== d.unit) && Board.combineUnit(occ, { kind: 's', ch: card.ch, lv: card.lv })) ok = true;
+      var x = L.mapX + cell.c * L.cell, y = L.mapY + cell.r * L.cell;
+      ctx.save();
+      ctx.strokeStyle = ok ? '#FFE066' : 'rgba(255,224,102,0.45)';
+      ctx.lineWidth = 3 + pulse * 1.4;
+      ctx.lineJoin = 'round';
+      R.roundRect(ctx, x + 2, y + 2, L.cell - 4, L.cell - 4, 9);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // 可合成目标：备战席槽
+    var bi = benchSlotAt(d.x, d.y);
+    if (bi >= 0 && bi !== d.idx && G.bench[bi] && Board.tryCombine(card, G.bench[bi])) {
+      var sx = L.bench.x + bi * (L.bench.slotW + L.bench.gap);
+      ctx.save();
+      ctx.strokeStyle = '#FFE066'; ctx.lineWidth = 3 + pulse * 1.2;
+      R.roundRect(ctx, sx - 1, L.bench.y - 1, L.bench.slotW + 2, L.bench.slotH + 2, 13);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // 可合成目标：场上单位
+    var tu = unitAtPixel(d.x, d.y);
+    if (tu && (!d.unit || tu !== d.unit) && Board.combineUnit(tu, { kind: 's', ch: card.ch, lv: card.lv })) {
+      ctx.save();
+      ctx.strokeStyle = '#FFE066'; ctx.lineWidth = 3 + pulse * 1.2;
+      ctx.beginPath(); ctx.arc(tu.x, tu.y, L.cell * 0.46, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 拖拽中的牌
+    var s = d.src === 'bench' ? Math.min(L.bench.slotW, L.bench.slotH) * 0.9 : L.cell * 0.9;
+    var dy = d.y - 10;
+    if (d.src === 'bench') {
+      UI.drawCardTile(ctx, d.card, d.x, dy, s);
+    } else {
+      R.tile(ctx, d.x, dy, s, d.unit.ch, { kind: 'ally', lv: d.unit.lv, hl: true, alpha: 0.96 });
+    }
+  }
+
+  function nowSec() {
+    if (typeof performance !== 'undefined' && performance.now) return performance.now() / 1000;
+    return Date.now() / 1000;
   }
 
   function draw() {
     R.paper(ctx, VW, VH);
     if (UI.scene === 'start') {
-      UI.drawStart(ctx, VW, VH);
+      UI.drawStart(ctx, VW, VH, Rank.label(rankState));
     } else if (UI.scene === 'battle') {
-      drawMap();
+      R.drawBoard(ctx, L, M, DPR);
       drawUnits();
+      drawGuards();
       drawEffects();
-      UI.drawHUD(ctx, VW, VH, G, Rank.label(rankState));
+      UI.drawHUD(ctx, VW, VH, G, Rank.label(rankState), M.curName());
       UI.drawBench(ctx, G, L, VW);
+      drawFloaters();
+      drawBanner();
       drawDrag();
       if (G.paused) UI.drawPause(ctx, VW, VH);
     } else if (UI.scene === 'nanRoad') {
       var curIdx = NAN81.getCurrentNanIndex(rankState.rankIdx, rankState.subLevelIdx);
-      UI.drawNanRoadScene(ctx, VW, VH, curIdx);
+      UI.drawNanRoadScene(ctx, VW, VH, curIdx, UI.nanSelected, nowSec());
     } else if (UI.scene === 'settle') {
-      R.paper(ctx, VW, VH);
-      UI.drawSettle(ctx, VW, VH, UI._lastWin, Rank.label(rankState));
-    }
-    // 暂停按钮（战斗中常显）
-    if (UI.scene === 'battle') {
-      ctx.fillStyle = 'rgba(45,42,50,0.12)';
-      R.roundRect(ctx, L.pauseBtn.x, L.pauseBtn.y, L.pauseBtn.w, L.pauseBtn.h, 10);
-      ctx.fill();
-      ctx.fillStyle = C.COLORS.textOutline;
-      R.font(ctx, 20, true);
-      ctx.textAlign = 'center';
-      ctx.fillText(G.paused ? '▶' : '❚❚', L.pauseBtn.x + L.pauseBtn.w / 2, L.pauseBtn.y + L.pauseBtn.h / 2 + 7);
+      UI.drawSettle(ctx, VW, VH, UI._lastWin, rankState, G ? G.wave : 0);
     }
   }
 
@@ -457,6 +557,87 @@
     draw();
     A.requestAnimationFrame(loop);
   }
+
+  // 只读调试句柄：供无头自动化测试读取对局状态
+  ZY.debugGame = function () { return G; };
+
+  // ---- 调试参数：?auto=1&scene=battle|pause|settle|road&theme=ember&demo=1&wave=3&bot=1 ----
+  function setEnemyPos(en, segIdx) {
+    var p = M.pathOf(en.side);
+    var idx = Math.max(0, Math.min(p.length - 1, segIdx));
+    var cc = M.cellCenter(p[idx][0], p[idx][1]);
+    en.seg = idx; en.segT = 0.5;
+    en.x = cc.x; en.y = cc.y;
+  }
+  function seedDemo() {
+    var cellsP = M.buildOf('p'), cellsE = M.buildOf('e');
+    var picksP = [['棒', 2], ['耙', 1], ['弩', 3], ['鞭', 2], ['棒', 4], ['弩', 1]];
+    picksP.forEach(function (d, i) {
+      var c = cellsP[i % cellsP.length];
+      if (c && !unitAt(c[0], c[1])) placeUnit({ kind: 's', ch: d[0], lv: d[1] }, 'p', c[0], c[1]);
+    });
+    var cg = cellsP[cellsP.length - 1];
+    if (cg && !unitAt(cg[0], cg[1])) placeUnit({ kind: 'g', name: '悟空' }, 'p', cg[0], cg[1]);
+    [['耙', 2], ['鞭', 1], ['弩', 2]].forEach(function (d, i) {
+      var c = cellsE[i % cellsE.length];
+      if (c && !unitAt(c[0], c[1])) placeUnit({ kind: 's', ch: d[0], lv: d[1] }, 'e', c[0], c[1]);
+    });
+    G.bench = [
+      { kind: 's', ch: '棒', lv: 2 }, { kind: 's', ch: '弩', lv: 1 },
+      { kind: 'f', ch: '悟' }, { kind: 'f', ch: '空' }, { kind: 'g', name: '八戒' }
+    ];
+    G.mantou = 46;
+    var es = Enemies.spawnWave(G.wave, 'p'), ee = Enemies.spawnWave(G.wave, 'e');
+    es.forEach(function (en, i) { en.spawnDelay = 0; setEnemyPos(en, i * 3 + 2); });
+    ee.forEach(function (en, i) { en.spawnDelay = 0; setEnemyPos(en, i * 3 + 4); });
+    G.enemies = es.concat(ee);
+    G.waveState = 'fighting';
+  }
+  (function debugInit() {
+    if (typeof location === 'undefined') return;
+    var q = location.search || '';
+    function val(k) { var m = q.match(new RegExp('[?&]' + k + '=([^&]+)')); return m ? decodeURIComponent(m[1]) : null; }
+    var theme = val('theme');
+    if (theme && M.THEME_DEFS && M.THEME_DEFS[theme]) M.forceTheme = theme;
+    var scene = val('scene');
+    if (val('auto') === '1' || scene) {
+      newGame();
+      if (scene === 'road') {
+        UI.scene = 'nanRoad';
+        UI.nanSelected = val('sel') ? parseInt(val('sel'), 10) : null;
+        if (val('rank')) rankState.rankIdx = parseInt(val('rank'), 10);
+        return;
+      }
+      if (scene === 'settle') {
+        UI._lastWin = val('win') !== '0';
+        rankState.stars = val('stars') != null ? parseInt(val('stars'), 10) : 3;
+        G.wave = val('wave') ? parseInt(val('wave'), 10) : 9;
+        UI.scene = 'settle';
+        return;
+      }
+      if (scene === 'pause') { G.paused = true; return; }
+      if (val('demo') === '1') {
+        G.wave = parseInt(val('wave') || '4', 10);
+        seedDemo();
+        if (val('drag')) {
+          var dp = val('drag').split(',');
+          var di = parseInt(dp[0], 10);
+          if (G.bench[di]) {
+            G.drag = {
+              src: 'bench', idx: di, card: G.bench[di],
+              x: dp[1] ? parseFloat(dp[1]) : VW / 2,
+              y: dp[2] ? parseFloat(dp[2]) : L.mapY + L.boardH * 0.65
+            };
+          }
+        }
+      } else if (val('wave')) {
+        var wn = parseInt(val('wave'), 10);
+        for (var i = 0; i < wn; i++) startWave();
+        if (val('nobanner') === '1') G.banner = null;
+      }
+      if (val('paused') === '1') G.paused = true;
+    }
+  })();
 
   A.requestAnimationFrame(loop);
 })();

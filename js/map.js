@@ -10,14 +10,42 @@
   M.ROWS = 10;
   var HALF = 5; // 己方半场起始行（玩家下半场 rows 5-9，对手上半场 rows 0-4）
 
-  // 5 张地图主题（卡通糖果色系），与布局 1:1 配对
+  // 5 张地图主题（深色微缩景观地面 + 浅色土路 + 奶油灵田，与布局 1:1 配对）
+  // bg=页面纸底 ground=地形主色 groundHi/groundLo=地形明暗 path=路径 pathHi=路面石纹 pathEdge=路径描边
+  // pad/padEdge=可建造灵田 accent=主题点缀色 deco=地表点缀类型 themeColor=UI 标识色
   var THEMES = {
-    ember: { grass: '#7ED957', grassDark: '#5BB847', path: '#D9A86C', pathDark: '#B88855', frame: '#2D2A32', edge: 'ember', bg: '#FFF2E0' },
-    sand:  { grass: '#7ED957', grassDark: '#5BB847', path: '#F4D35E', pathDark: '#D4B33E', frame: '#2D2A32', edge: 'sand',  bg: '#FFF8E0' },
-    web:   { grass: '#7ED957', grassDark: '#5BB847', path: '#B8A9C9', pathDark: '#9889A9', frame: '#2D2A32', edge: 'web',   bg: '#F5F0FA' },
-    water: { grass: '#7ED957', grassDark: '#5BB847', path: '#6BCBEF', pathDark: '#4BABCF', frame: '#2D2A32', edge: 'water', bg: '#E8F8FF' },
-    petal: { grass: '#7ED957', grassDark: '#5BB847', path: '#FFB5C2', pathDark: '#DF95A2', frame: '#2D2A32', edge: 'petal', bg: '#FFF0F3' }
+    ember: {
+      bg: '#FFF0E4', ground: '#8C3F48', groundHi: '#A95158', groundLo: '#6A2C3B',
+      path: '#F8D9A6', pathHi: '#FFF2D9', pathEdge: '#47212A',
+      pad: '#FFF1D6', padEdge: '#CF9E64', deco: 'ember', accent: '#FF9A52', themeColor: '#F2604A',
+      grass: '#8C3F48', grassDark: '#6A2C3B', frame: '#3A2730', pathDark: '#47212A', edge: 'ember'
+    },
+    sand: {
+      bg: '#FFF6E0', ground: '#C29249', groundHi: '#D8A95E', groundLo: '#98702F',
+      path: '#FBEBC9', pathHi: '#FFF9EC', pathEdge: '#4E351B',
+      pad: '#FFF6E2', padEdge: '#CDA76B', deco: 'sand', accent: '#FFC93C', themeColor: '#E8A93C',
+      grass: '#C29249', grassDark: '#98702F', frame: '#3A2730', pathDark: '#4E351B', edge: 'sand'
+    },
+    web: {
+      bg: '#F3EEFB', ground: '#5F4F8C', groundHi: '#7A68AA', groundLo: '#463A6B',
+      path: '#DCD0F0', pathHi: '#F3EDFF', pathEdge: '#291F45',
+      pad: '#F5EEFF', padEdge: '#B3A0D8', deco: 'web', accent: '#C59BF0', themeColor: '#9B7BD4',
+      grass: '#5F4F8C', grassDark: '#463A6B', frame: '#3A2730', pathDark: '#291F45', edge: 'web'
+    },
+    water: {
+      bg: '#E8F7F5', ground: '#2E8C91', groundHi: '#40A7AA', groundLo: '#1D6A74',
+      path: '#C9EEE5', pathHi: '#ECFDF7', pathEdge: '#0F3741',
+      pad: '#F0FFFA', padEdge: '#86C8BC', deco: 'water', accent: '#5FD6CF', themeColor: '#3FB0B4',
+      grass: '#2E8C91', grassDark: '#1D6A74', frame: '#3A2730', pathDark: '#0F3741', edge: 'water'
+    },
+    petal: {
+      bg: '#FFEFF3', ground: '#A9557B', groundHi: '#C46C92', groundLo: '#823D60',
+      path: '#FFD2E1', pathHi: '#FFEDF4', pathEdge: '#4A2033',
+      pad: '#FFF7FA', padEdge: '#E3A8BC', deco: 'petal', accent: '#FFA2B8', themeColor: '#F08FA8',
+      grass: '#A9557B', grassDark: '#823D60', frame: '#3A2730', pathDark: '#4A2033', edge: 'petal'
+    }
   };
+  M.THEME_DEFS = THEMES;
   M.THEME_KEYS = ['ember', 'sand', 'web', 'petal', 'water'];
   M.THEME_NAMES = { ember: '火焰山', sand: '流沙河', web: '盘丝洞', water: '水帘洞', petal: '女儿国' };
   // 布局顺序与主题配对（沿用原仓库 火焰山/流沙河/盘丝洞/水帘洞/女儿国 的五图设定）
@@ -122,9 +150,12 @@
   }
 
   // 选定本局地图：随机布局 + 随机路径 + 随机建造格 + 镜像对手侧
+  // M.gen 每次重置自增，供渲染层做棋盘静态缓存失效键
+  M.gen = 0;
+  M.forceTheme = null; // 调试可指定主题（如 'water'），上线保持 null 即随机
   M.reset = function (seed) {
     var rnd = makeRnd(seed || (Date.now() % 233280) + 1);
-    var themeKey = LAYOUTS[Math.floor(rnd() * LAYOUTS.length)];
+    var themeKey = M.forceTheme || LAYOUTS[Math.floor(rnd() * LAYOUTS.length)];
     var gen = null;
     for (var attempt = 0; attempt < 20 && !gen; attempt++) gen = genPath(rnd);
     if (!gen) gen = genPath(makeRnd(7)); // 兜底
@@ -143,6 +174,7 @@
     eBuild.forEach(function (p) { cellType[key(p[0], p[1])] = 'build_e'; });
 
     cur = { themeKey: themeKey, pPath: pPath, ePath: ePath, pBuild: pBuild, eBuild: eBuild, cellType: cellType };
+    M.gen++;
     M.setTheme(themeKey);
     return cur;
   };

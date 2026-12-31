@@ -6,13 +6,16 @@
   var C = {};
 
   C.COLORS = {
-    bg: '#FFF8E7',
-    textOutline: '#2D2A32',
-    heart: '#FF6B6B',
+    bg: '#FFF4E2',
+    textOutline: '#3A2730',
+    ink: '#3A2730',
+    heart: '#FF5E6C',
     grass: '#7ED957',
-    gold: '#FFD93D',
-    path: '#D9A86C',
-    weaponRed: '#C23B2E'
+    gold: '#FFC93C',
+    goldHi: '#FFE27A',
+    goldLo: '#E2901C',
+    path: '#F8D9A6',
+    weaponRed: '#E8523F'
   };
 
   C.SOLDIERS = {
