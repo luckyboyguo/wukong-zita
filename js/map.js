@@ -17,31 +17,31 @@
     ember: {
       bg: '#FFF0E4', ground: '#8C3F48', groundHi: '#A95158', groundLo: '#6A2C3B',
       path: '#F8D9A6', pathHi: '#FFF2D9', pathEdge: '#47212A',
-      pad: '#FFF1D6', padEdge: '#CF9E64', deco: 'ember', accent: '#FF9A52', themeColor: '#F2604A',
+      pad: '#FFFBF2', padEdge: '#D79A5E', deco: 'ember', accent: '#FF9A52', themeColor: '#F2604A',
       grass: '#8C3F48', grassDark: '#6A2C3B', frame: '#3A2730', pathDark: '#47212A', edge: 'ember'
     },
     sand: {
       bg: '#FFF6E0', ground: '#C29249', groundHi: '#D8A95E', groundLo: '#98702F',
       path: '#FBEBC9', pathHi: '#FFF9EC', pathEdge: '#4E351B',
-      pad: '#FFF6E2', padEdge: '#CDA76B', deco: 'sand', accent: '#FFC93C', themeColor: '#E8A93C',
+      pad: '#FFFCF3', padEdge: '#D9A65A', deco: 'sand', accent: '#FFC93C', themeColor: '#E8A93C',
       grass: '#C29249', grassDark: '#98702F', frame: '#3A2730', pathDark: '#4E351B', edge: 'sand'
     },
     web: {
       bg: '#F3EEFB', ground: '#5F4F8C', groundHi: '#7A68AA', groundLo: '#463A6B',
       path: '#DCD0F0', pathHi: '#F3EDFF', pathEdge: '#291F45',
-      pad: '#F5EEFF', padEdge: '#B3A0D8', deco: 'web', accent: '#C59BF0', themeColor: '#9B7BD4',
+      pad: '#FBF7FF', padEdge: '#A98FD8', deco: 'web', accent: '#C59BF0', themeColor: '#9B7BD4',
       grass: '#5F4F8C', grassDark: '#463A6B', frame: '#3A2730', pathDark: '#291F45', edge: 'web'
     },
     water: {
       bg: '#E8F7F5', ground: '#2E8C91', groundHi: '#40A7AA', groundLo: '#1D6A74',
       path: '#C9EEE5', pathHi: '#ECFDF7', pathEdge: '#0F3741',
-      pad: '#F0FFFA', padEdge: '#86C8BC', deco: 'water', accent: '#5FD6CF', themeColor: '#3FB0B4',
+      pad: '#F7FFFC', padEdge: '#5FBFB2', deco: 'water', accent: '#5FD6CF', themeColor: '#3FB0B4',
       grass: '#2E8C91', grassDark: '#1D6A74', frame: '#3A2730', pathDark: '#0F3741', edge: 'water'
     },
     petal: {
       bg: '#FFEFF3', ground: '#A9557B', groundHi: '#C46C92', groundLo: '#823D60',
       path: '#FFD2E1', pathHi: '#FFEDF4', pathEdge: '#4A2033',
-      pad: '#FFF7FA', padEdge: '#E3A8BC', deco: 'petal', accent: '#FFA2B8', themeColor: '#F08FA8',
+      pad: '#FFFAFC', padEdge: '#E08CA8', deco: 'petal', accent: '#FFA2B8', themeColor: '#F08FA8',
       grass: '#A9557B', grassDark: '#823D60', frame: '#3A2730', pathDark: '#4A2033', edge: 'petal'
     }
   };

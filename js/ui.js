@@ -208,10 +208,17 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, HUD_H);
     ctx.fillStyle = 'rgba(58,39,48,0.12)'; ctx.fillRect(0, HUD_H - 1, w, 1);
 
-    // 左：蟠桃胶囊（宽度随数字自适应）
+    // 左：蟠桃胶囊（宽度随数字自适应；击杀蟠桃飞入时弹跳）
     R.font(ctx, 17, true);
     var mtw = ctx.measureText(String(state.mantou)).width;
     var pill = { x: 10, y: 9, w: Math.max(84, mtw + 38), h: 28 };
+    UI.pillPos = { x: pill.x + pill.w / 2, y: pill.y + pill.h / 2 };
+    var pulse = state.pillPulse || 0;
+    var psc = 1 + 0.16 * pulse;
+    ctx.save();
+    ctx.translate(UI.pillPos.x, UI.pillPos.y);
+    ctx.scale(psc, psc);
+    ctx.translate(-UI.pillPos.x, -UI.pillPos.y);
     R.roundRect(ctx, pill.x, pill.y + 2, pill.w, pill.h, 14); ctx.fillStyle = 'rgba(58,39,48,0.18)'; ctx.fill();
     R.roundRect(ctx, pill.x, pill.y, pill.w, pill.h, 14); ctx.fillStyle = '#FFF9EA'; ctx.fill();
     ctx.strokeStyle = R.INK; ctx.lineWidth = 2; ctx.stroke();
@@ -222,10 +229,14 @@
     R.font(ctx, 17, true); ctx.fillStyle = '#7A4A1E';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(String(state.mantou), mLeft + 23, pill.y + 15);
+    ctx.restore();
 
-    // 左：己方红心
+    // 左：己方红心（漏怪时左右尖抖）
+    var hs = state.heartShake || 0;
     for (var i = 0; i < C.ECON.hearts; i++) {
-      R.heart(ctx, 23 + i * 19, 51, 15, i < state.hearts, {});
+      var hx = 23 + i * 19;
+      if (hs > 0) hx += Math.sin(hs * 48 + i * 1.7) * 3.2 * hs;
+      R.heart(ctx, hx, 51, 15, i < state.hearts, {});
     }
 
     // 中：主题名 + 波次 + 进度珠
@@ -306,13 +317,41 @@
       if (card && !(G.drag && G.drag.src === 'bench' && G.drag.idx === i)) {
         // 牌面宽度与卡槽内框一致，纵向按牌体视觉中心（-0.03s）对齐
         var s = Math.min(sw, sh) - 1;
-        drawCardTile(ctx, card, sx + sw / 2, sy + sh / 2 + s * 0.03, s);
+        var tx = sx + sw / 2, ty = sy + sh / 2 + s * 0.03;
+        var anim = G.benchAnimT != null && G.benchAnimT >= 0;
+        if (!anim) {
+          drawCardTile(ctx, card, tx, ty, s);
+        } else {
+          // 征兵动画：新牌从征兵按钮抛出、逐张错峰飞入卡槽并放大回弹
+          var bt = G.benchAnimT - i * 0.045;
+          if (bt >= 0) {
+            var bp = Math.min(1, bt / 0.24);
+            if (bp >= 1) {
+              drawCardTile(ctx, card, tx, ty, s);
+            } else {
+              var be = 1 - Math.pow(1 - bp, 3);
+              var fx0 = L.recruitBtn.x + L.recruitBtn.w / 2 - 8, fy0 = L.recruitBtn.y + 12;
+              var bx1 = fx0 + (tx - fx0) * be;
+              var by1 = fy0 + (ty - fy0) * be - Math.sin(bp * Math.PI) * 24;
+              var bsc = 0.5 + 0.5 * be;
+              drawCardTile(ctx, card, bx1, by1, s * bsc);
+            }
+          }
+        }
       }
     }
 
-    // 征兵按钮 + 费用胶囊
+    // 征兵按钮 + 费用胶囊（点击时按钮鼓一下）
     var cost = B.recruitCost(G.recruitCount);
+    var btnP = G.btnPulse || 0;
+    ctx.save();
+    if (btnP > 0) {
+      var bxs = L.recruitBtn.x + L.recruitBtn.w / 2, bys = L.recruitBtn.y + L.recruitBtn.h / 2;
+      var bks = 1 + 0.09 * btnP;
+      ctx.translate(bxs, bys); ctx.scale(bks, bks); ctx.translate(-bxs, -bys);
+    }
     R.button(ctx, { x: L.recruitBtn.x, y: L.recruitBtn.y, w: L.recruitBtn.w, h: L.recruitBtn.h, label: '征兵', fs: 23, disabled: G.mantou < cost }, { variant: 'gold' });
+    ctx.restore();
     var cw = 56, chh = 20;
     var cx0 = L.recruitBtn.x + L.recruitBtn.w / 2 - cw / 2;
     var cy0 = L.recruitBtn.y + L.recruitBtn.h + 3;

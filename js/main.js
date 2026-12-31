@@ -88,7 +88,12 @@
       aiTimer: 2,
       t: 0,
       floaters: [],
-      banner: null
+      banner: null,
+      parts: [],
+      pillPulse: 0,
+      benchAnimT: -1,
+      btnPulse: 0,
+      heartShake: 0
     };
     UI.nanSelected = null;
     UI.scene = 'battle';
@@ -110,9 +115,12 @@
       lv: card.lv || 1,
       side: side, c: c, r: r,
       x: center.x, y: center.y,
-      cooldown: 0.3, attackT: 0, weaponDmg: 0
+      cooldown: 0.3, attackT: 0, weaponDmg: 0,
+      spawnT: 0.28, mergeT: 0, atkDx: 0, atkDy: 0
     };
     G.units.push(u);
+    // 落地反馈：灵田上扩散一圈金环（替身/演示铺场同样走动画）
+    G.parts.push({ k: 'ring', x: center.x, y: center.y, r0: L.cell * 0.2, r1: L.cell * 0.72, lw: 3, color: '#FFE38A', t: 0, dur: 0.3 });
     return u;
   }
 
@@ -131,6 +139,104 @@
     };
   }
 
+  // ---- 轻量粒子系统：飞桃 / 扩散环 / 星芒爆 / 烟雾 / 红心 ----
+  function updateParts(dt) {
+    for (var i = G.parts.length - 1; i >= 0; i--) {
+      var pt = G.parts[i];
+      pt.t += dt;
+      if (pt.t >= pt.dur) {
+        if (pt.k === 'coin') { G.pillPulse = 1; G.btnPulse = Math.max(G.btnPulse, 0.3); }
+        G.parts.splice(i, 1);
+      }
+    }
+  }
+
+  // 击杀爆点：扩散环 + 星芒 + 烟团；玩家侧击杀再把蟠桃枚数飞向 HUD 胶囊
+  function spawnKillFx(en) {
+    var cell = L.cell;
+    G.parts.push({ k: 'ring', x: en.x, y: en.y, r0: cell * 0.2, r1: cell * 1.05, lw: 4, color: '#FFD75E', t: 0, dur: 0.34 });
+    G.parts.push({ k: 'star', x: en.x, y: en.y, n: 6, r0: 4, r1: cell * 0.66, size: Math.max(5, cell * 0.16), a0: 0.3, color: '#FFE98A', t: 0, dur: 0.36 });
+    for (var i = 0; i < 5; i++) {
+      var a = i / 5 * Math.PI * 2 + 0.5;
+      G.parts.push({
+        k: 'smoke',
+        x: en.x + Math.cos(a) * cell * 0.12, y: en.y + Math.sin(a) * cell * 0.12,
+        vx: Math.cos(a) * cell * 0.38, vy: -cell * (0.18 + (i % 2) * 0.12),
+        r: cell * (0.14 + 0.05 * (i % 3)), alpha: 0.5, color: '#F3E9D8', t: 0, dur: 0.4
+      });
+    }
+    if (en.side === 'p' && en.mantou > 0) {
+      var dst = UI.pillPos || { x: 52, y: 23 };
+      var n = Math.min(5, en.mantou);
+      for (var j = 0; j < n; j++) {
+        G.parts.push({
+          k: 'coin',
+          x0: en.x + (Math.random() - 0.5) * cell * 0.3, y0: en.y + (Math.random() - 0.5) * cell * 0.3,
+          x1: dst.x, y1: dst.y,
+          cx: (en.x + dst.x) / 2 + (Math.random() - 0.5) * 130,
+          cy: Math.min(en.y, dst.y) - 46 - Math.random() * 54,
+          t: -j * 0.06, dur: 0.5 + Math.random() * 0.12
+        });
+      }
+    }
+  }
+
+  // 合成升星：金环 + 星芒 + 飘升星点
+  function spawnMergeFx(u) {
+    var cell = L.cell;
+    G.parts.push({ k: 'ring', x: u.x, y: u.y, r0: cell * 0.2, r1: cell * 0.95, lw: 4, color: '#FFE066', t: 0, dur: 0.38 });
+    G.parts.push({ k: 'ring', x: u.x, y: u.y, r0: cell * 0.1, r1: cell * 0.6, lw: 2.5, color: '#FFF6CC', t: 0.06, dur: 0.36 });
+    G.parts.push({ k: 'star', x: u.x, y: u.y, n: 8, r0: 6, r1: cell * 0.78, size: Math.max(5, cell * 0.15), a0: 0.2, color: '#FFE066', t: 0, dur: 0.42 });
+  }
+
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function easeOutBack(p) { var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); }
+
+  function drawParts() {
+    G.parts.forEach(function (pt) {
+      if (pt.t < 0) return;
+      var p = Math.min(1, pt.t / pt.dur);
+      if (pt.k === 'ring') {
+        var rr = pt.r0 + (pt.r1 - pt.r0) * (1 - (1 - p) * (1 - p));
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - p * p);
+        ctx.strokeStyle = pt.color || '#FFE38A';
+        ctx.lineWidth = Math.max(1, (pt.lw || 3) * (1 - p * 0.6));
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(0.5, rr), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (pt.k === 'star') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - p);
+        var d = pt.r0 + (pt.r1 - pt.r0) * (1 - (1 - p) * (1 - p));
+        var sz = pt.size * (1 - p * 0.65);
+        for (var i = 0; i < pt.n; i++) {
+          var a = pt.a0 + i * Math.PI * 2 / pt.n;
+          R.star(ctx, pt.x + Math.cos(a) * d, pt.y + Math.sin(a) * d, sz, pt.color || '#FFE066');
+        }
+        ctx.restore();
+      } else if (pt.k === 'smoke') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - p)) * (pt.alpha || 0.5);
+        ctx.fillStyle = pt.color || '#F3E9D8';
+        ctx.beginPath();
+        ctx.arc(pt.x + pt.vx * p, pt.y + pt.vy * p, pt.r * (0.55 + p * 0.9), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (pt.k === 'coin') {
+        var e = p * p * (3 - 2 * p);
+        var u = 1 - e;
+        var cx = u * u * pt.x0 + 2 * u * e * pt.cx + e * e * pt.x1;
+        var cy = u * u * pt.y0 + 2 * u * e * pt.cy + e * e * pt.y1;
+        R.peachIcon(ctx, cx, cy, 17 * (1 - 0.3 * e));
+      } else if (pt.k === 'heart') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - p * p);
+        R.heart(ctx, pt.x + pt.vx * p, pt.y + pt.vy * p + 80 * p * p, 11 * (1 - p * 0.35), true, {});
+        ctx.restore();
+      }
+    });
+  }
+
   function endMatch(win) {
     G.over = true;
     if (win) Rank.onWin(rankState); else Rank.onLose(rankState);
@@ -142,6 +248,15 @@
     G.t += dt;
     if (G.shakeP > 0) G.shakeP -= dt;
     if (G.shakeE > 0) G.shakeE -= dt;
+    if (G.pillPulse > 0) G.pillPulse = Math.max(0, G.pillPulse - dt * 3.2);
+    if (G.btnPulse > 0) G.btnPulse = Math.max(0, G.btnPulse - dt * 4);
+    if (G.heartShake > 0) G.heartShake = Math.max(0, G.heartShake - dt * 3);
+    if (G.benchAnimT >= 0) { G.benchAnimT += dt; if (G.benchAnimT > 0.55) G.benchAnimT = -1; }
+    updateParts(dt);
+    G.units.forEach(function (u) {
+      if (u.spawnT > 0) u.spawnT = Math.max(0, u.spawnT - dt);
+      if (u.mergeT > 0) u.mergeT = Math.max(0, u.mergeT - dt);
+    });
 
     // 飘字与横幅计时
     for (var fi = G.floaters.length - 1; fi >= 0; fi--) {
@@ -173,7 +288,18 @@
 
     // 敌人沿路径格逐格平滑移动（enemies.js），漏怪扣心
     G.enemies = Enemies.update(G.enemies, dt, function (en) {
-      if (en.side === 'p') { G.hearts--; G.shakeP = 0.5; } else { G.aiHearts--; G.shakeE = 0.5; }
+      // 漏怪：守将格处红心碎裂弹起 + 扩散红环 + HUD 红心抖动
+      G.parts.push({ k: 'ring', x: en.x, y: en.y, r0: L.cell * 0.2, r1: L.cell * 1.15, lw: 4, color: '#FF6B5E', t: 0, dur: 0.4 });
+      G.parts.push({ k: 'heart', x: en.x, y: en.y - L.cell * 0.15, vx: (Math.random() - 0.5) * 70, vy: -56 - Math.random() * 24, t: 0, dur: 0.6 });
+      if (en.side === 'p') { G.hearts--; G.shakeP = 0.5; G.heartShake = 0.45; } else { G.aiHearts--; G.shakeE = 0.5; }
+    });
+    // 受击白闪/击退计时、延迟掉血条（血条亮色残条平滑追实际血量）
+    G.enemies.forEach(function (en) {
+      if (en.hitT > 0) en.hitT -= dt;
+      if (en.knock > 0) en.knock = Math.max(0, en.knock - dt);
+      if (en.hpShow == null) en.hpShow = en.maxHp;
+      en.hpShow += (en.hp - en.hpShow) * Math.min(1, dt * 4.5);
+      if (en.hpShow - en.hp < 0.5) en.hpShow = en.hp;
     });
     if (G.hearts <= 0) { endMatch(false); return; }
     if (G.aiHearts <= 0) { endMatch(true); return; }
@@ -182,6 +308,7 @@
     Battle.update(G.units, G.enemies, dt, function (u, target, dmg) {
       // 击杀奖励双方对称：防守方得蟠桃
       if (target.hp <= 0) {
+        spawnKillFx(target);
         if (target.side === 'p') {
           G.mantou += target.mantou;
           G.floaters.push({ text: '+' + target.mantou, x: target.x, y: target.y - 10, t: 0, dur: 0.8, color: '#FFE066', fs: 15 });
@@ -293,6 +420,8 @@
         G.mantou -= cost;
         G.recruitCount++;
         for (var i = 0; i < 5; i++) G.bench[i] = Board.drawCard();
+        G.benchAnimT = 0; G.btnPulse = 1;
+        G.parts.push({ k: 'ring', x: L.recruitBtn.x + L.recruitBtn.w / 2, y: L.recruitBtn.y + L.recruitBtn.h / 2, r0: 16, r1: 60, lw: 3, color: '#FFE38A', t: 0, dur: 0.3 });
       }
       return;
     }
@@ -348,7 +477,10 @@
       var u = unitAtPixel(x, y);
       if (u) {
         var res = Board.combineUnit(u, card);
-        if (res) { u.ch = res.ch; u.lv = res.lv; G.bench[d.idx] = null; }
+        if (res) {
+          u.ch = res.ch; u.lv = res.lv; G.bench[d.idx] = null;
+          u.mergeT = 0.45; spawnMergeFx(u);
+        }
       }
       return;
     }
@@ -363,12 +495,15 @@
         unit.c = cell2.c; unit.r = cell2.r;
         var ctr = M.cellCenter(cell2.c, cell2.r);
         unit.x = ctr.x; unit.y = ctr.y;
+        unit.spawnT = 0.2;
+        G.parts.push({ k: 'ring', x: ctr.x, y: ctr.y, r0: L.cell * 0.18, r1: L.cell * 0.62, lw: 2.5, color: '#FFE38A', t: 0, dur: 0.26 });
         return;
       }
       if (occupant !== unit) {
         var merged = Board.combineUnit(occupant, unit);
         if (merged) {
           occupant.ch = merged.ch; occupant.lv = merged.lv;
+          occupant.mergeT = 0.45; spawnMergeFx(occupant);
           G.units.splice(G.units.indexOf(unit), 1);
           return;
         }
@@ -396,30 +531,83 @@
   }
 
   function drawUnits() {
+    var cell = L.cell;
     // 场上单位
     G.units.forEach(function (u) {
-      var s = L.cell * 0.84;
+      var s = cell * 0.84;
+      // 待机呼吸浮动
+      var bob = Math.sin(G.t * 2.4 + u.c * 0.9 + u.r * 0.6) * cell * 0.022;
+      var px = u.x, py = u.y + bob;
+      var sx = 1, sy = 1, rot = 0;
+      // 布阵 / 移位落地：压缩弹起
+      if (u.spawnT > 0) {
+        var sp = 1 - u.spawnT / 0.28;
+        var sc = 0.62 + 0.38 * easeOutBack(Math.min(1, sp * 1.12));
+        sx = sy = sc;
+        py -= Math.sin(Math.min(1, sp) * Math.PI) * cell * 0.14;
+      }
+      // 合成升星：鼓胀 + 摆动
+      if (u.mergeT > 0) {
+        var mp = 1 - u.mergeT / 0.45;
+        var ms = 1 + Math.sin(Math.min(1, mp) * Math.PI) * 0.24;
+        sx *= ms; sy *= ms;
+        rot = Math.sin(mp * Math.PI * 3) * 0.14 * (1 - mp);
+      }
+      // 出招：朝目标前刺 + 拉伸回弹
+      if (u.attackT > 0) {
+        var ap = 1 - u.attackT / 0.35;
+        var lunge = Math.sin(Math.min(1, ap / 0.55) * Math.PI);
+        px += (u.atkDx || 0) * cell * 0.30 * lunge;
+        py += (u.atkDy || 0) * cell * 0.30 * lunge;
+        var stc = 1 + 0.14 * lunge;
+        sx *= stc; sy *= stc;
+        rot += ((u.atkDx || 0) >= 0 ? 1 : -1) * 0.09 * lunge;
+      }
+      ctx.save();
+      ctx.translate(px, py);
+      if (rot) ctx.rotate(rot);
+      ctx.scale(sx, sy);
       if (u.kind === 'g') {
-        R.tile(ctx, u.x, u.y, s, u.name[0], { kind: 'general' });
-      } else if (u.attackT > 0 && R.weaponAttack(ctx, u.x, u.y, L.cell * 0.94, u.ch, u.attackT)) {
+        R.tile(ctx, 0, 0, s, u.name[0], { kind: 'general' });
+      } else if (u.attackT > 0 && R.weaponAttack(ctx, 0, 0, cell * 0.94, u.ch, u.attackT)) {
         // 攻击瞬间：字牌变形为对应兵器（棒/耙/弩/鞭）
       } else {
         var k = u.side === 'p' ? 'ally' : 'enemy';
-        R.tile(ctx, u.x, u.y, s, u.ch, { kind: k, lv: u.lv });
+        R.tile(ctx, 0, 0, s, u.ch, { kind: k, lv: u.lv });
       }
+      ctx.restore();
     });
     // 敌军
     G.enemies.forEach(function (en, idx) {
       if (en.spawnDelay > 0) return;
-      var s = L.cell * Math.max(0.72, en.size);
+      var s = cell * Math.max(0.72, en.size);
       var wob = Math.sin(G.t * 7 + idx * 1.3 + en.seg) * 0.055;
-      R.tile(ctx, en.x, en.y, s, en.ch, { kind: en.boss ? 'boss' : 'enemy', rot: wob });
-      // 血条
+      // 行进小跳
+      var hop = Math.abs(Math.sin(G.t * 6.4 + idx * 0.9 + en.seg)) * cell * 0.035;
+      var ex = en.x, ey = en.y - hop;
+      // 受击击退位移
+      if (en.knock > 0) {
+        var kk = en.knock / 0.12;
+        ex += (en.kdx || 0) * cell * 0.14 * kk;
+        ey += (en.kdy || 0) * cell * 0.14 * kk;
+      }
+      var hk = en.hitT > 0 ? Math.min(1, en.hitT / 0.14) : 0;
+      ctx.save();
+      ctx.translate(ex, ey);
+      if (hk > 0) ctx.scale(1 - 0.07 * hk, 1 + 0.09 * hk);
+      R.tile(ctx, 0, 0, s, en.ch, { kind: en.boss ? 'boss' : 'enemy', rot: wob, flash: en.hitT > 0 });
+      ctx.restore();
+      // 血条：延迟残条（亮色）+ 实际血条
       var bw = Math.max(22, s * 0.9), bh = en.boss ? 6 : 4.5;
-      var bx = en.x - bw / 2, by = Math.max(L.mapY + 8, en.y - s * 0.70 - (en.boss ? 10 : 4));
+      var bx = ex - bw / 2, by = Math.max(L.mapY + 8, ey - s * 0.70 - (en.boss ? 10 : 4));
       R.roundRect(ctx, bx - 1, by - 1, bw + 2, bh + 2, (bh + 2) / 2);
       ctx.fillStyle = 'rgba(30,18,26,0.78)'; ctx.fill();
       var ratio = Math.max(0, Math.min(1, en.hp / en.maxHp));
+      var showR = Math.max(ratio, Math.min(1, (en.hpShow != null ? en.hpShow : en.hp) / en.maxHp));
+      if (showR > ratio + 0.001) {
+        R.roundRect(ctx, bx, by, Math.max(bh, bw * showR), bh, bh / 2);
+        ctx.fillStyle = '#FFF3D0'; ctx.fill();
+      }
       if (ratio > 0) {
         R.roundRect(ctx, bx, by, Math.max(bh, bw * ratio), bh, bh / 2);
         ctx.fillStyle = en.boss ? '#FFD15C' : '#FF6B5E';
@@ -540,6 +728,7 @@
       drawUnits();
       drawGuards();
       drawEffects();
+      drawParts();
       UI.drawHUD(ctx, VW, VH, G, Rank.label(rankState), M.curName());
       UI.drawBench(ctx, G, L, VW);
       drawFloaters();

@@ -41,6 +41,15 @@
   function applyHit(u, target, dmg, onHit) {
     if (!target || target.dead) return;
     target.hp -= dmg;
+    // 受击反馈：白闪计时 + 沿受击方向小幅击退
+    target.hitT = 0.14;
+    if (u && u.x != null && target.x != null) {
+      var hx = target.x - u.x, hy = target.y - u.y;
+      var hd = Math.hypot(hx, hy) || 1;
+      target.knock = 0.12;
+      target.kdx = hx / hd; target.kdy = hy / hd;
+    }
+    addFx('hit', target.x, target.y, 24, 0.2, 1, 0);
     if (onHit) onHit(u, target, dmg);
     if (target.hp <= 0) target.dead = true;
   }
@@ -82,6 +91,9 @@
       var dmg = def.dmg * (u.kind === 's' ? C.lvMul(u.lv) : 1) * mul + (u.weaponDmg || 0);
       u.cooldown = def.itv;
       u.attackT = 0.35;
+      // 出招方向（供渲染层做前刺位移与挤压回弹）
+      var adx = target.x - u.x, ady = target.y - u.y, ad = Math.hypot(adx, ady) || 1;
+      u.atkDx = adx / ad; u.atkDy = ady / ad;
 
       if (isRanged(u)) {
         // 远程：发射弹道，命中时结算

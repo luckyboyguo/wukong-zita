@@ -177,30 +177,40 @@
   }
 
   function drawPathRibbon(g, raw, cw, ch, th) {
-    var cell = cw;
+    var cell = Math.min(cw, ch);
     if (!raw || raw.length < 2) return;
     var pts = raw.map(function (p) { return { x: p[0] * cw + cw / 2, y: p[1] * ch + ch / 2 }; });
-    function trace() {
-      g.beginPath();
-      for (var i = 0; i < pts.length; i++) {
-        if (i === 0) g.moveTo(pts[i].x, pts[i].y); else g.lineTo(pts[i].x, pts[i].y);
+    // 逐段带宽：水平段取格高、竖直段取格宽，矩形格（高大于宽）下土路横段也随之变厚，
+    // 与邻格灵田之间的缝隙从十几 px 收到 2~4px，视觉上紧贴路径
+    function segW(a, b) { return (Math.abs(b.y - a.y) < 0.5 ? ch : cw) * 0.82; }
+    function traceSegs(delta, style, shiftY) {
+      g.save();
+      if (shiftY) g.translate(0, shiftY);
+      g.strokeStyle = style;
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      for (var i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i];
+        g.lineWidth = Math.max(2, segW(a, b) + delta);
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
       }
+      g.restore();
     }
+    // 投影
+    traceSegs(-2, 'rgba(18,8,14,0.26)', 2.5);
+    // 深色描边
+    traceSegs(0, th.pathEdge, 0);
+    // 路面
+    traceSegs(-5, th.path, 0);
+    // 路面石板虚线（沿每段中心线，粗细随该段带宽）
     g.save();
     g.lineJoin = 'round'; g.lineCap = 'round';
-    // 投影
-    g.save();
-    g.translate(0, 2.5);
-    g.strokeStyle = 'rgba(18,8,14,0.26)'; g.lineWidth = cell * 0.80; trace(); g.stroke();
-    g.restore();
-    // 深色描边
-    g.strokeStyle = th.pathEdge; g.lineWidth = cell * 0.82; trace(); g.stroke();
-    // 路面
-    g.strokeStyle = th.path; g.lineWidth = Math.max(6, cell * 0.82 - 5); trace(); g.stroke();
-    // 路面石板虚线
-    g.strokeStyle = th.pathHi; g.lineWidth = Math.max(3, cell * 0.15);
-    g.setLineDash([cell * 0.10, cell * 0.36]);
-    trace(); g.stroke();
+    g.strokeStyle = th.pathHi;
+    g.setLineDash([cell * 0.16, cell * 0.30]);
+    for (var j = 1; j < pts.length; j++) {
+      var p0 = pts[j - 1], p1 = pts[j];
+      g.lineWidth = Math.max(3, segW(p0, p1) * 0.16);
+      g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
+    }
     g.setLineDash([]);
     g.restore();
   }
@@ -219,22 +229,23 @@
     g.restore();
   }
 
-  function drawPad(g, x, y, cell, th) {
-    var s = cell - 8, r = Math.max(6, cell * 0.21);
-    var px = x - s / 2, py = y - s / 2 - 1;
+  function drawPad(g, x, y, cw, ch, th) {
+    var cell = Math.min(cw, ch);
+    var w = cw - 6, h = ch - 8, r = Math.max(6, cell * 0.20);
+    var px = x - w / 2, py = y - h / 2;
     g.save();
     g.fillStyle = 'rgba(18,8,14,0.28)';
-    R.roundRect(g, px, py + 2.5, s, s, r); g.fill();
+    R.roundRect(g, px, py + 2.5, w, h, r); g.fill();
     g.fillStyle = th.pad;
-    R.roundRect(g, px, py, s, s, r); g.fill();
+    R.roundRect(g, px, py, w, h, r); g.fill();
     g.strokeStyle = R.INK; g.lineWidth = Math.max(1.8, cell * 0.052); g.lineJoin = 'round';
-    R.roundRect(g, px, py, s, s, r); g.stroke();
-    g.strokeStyle = th.padEdge; g.lineWidth = 1.6;
+    R.roundRect(g, px, py, w, h, r); g.stroke();
+    g.strokeStyle = th.padEdge; g.lineWidth = 1.8;
     g.setLineDash([3, 3]);
-    R.roundRect(g, px + 4, py + 4, s - 8, s - 8, Math.max(3, r - 3)); g.stroke();
+    R.roundRect(g, px + 4, py + 4, w - 8, h - 8, Math.max(3, r - 3)); g.stroke();
     g.setLineDash([]);
     // 中心菱形印记
-    var cx = px + s / 2, cy = py + s / 2, d = cell * 0.11;
+    var cx = px + w / 2, cy = py + h / 2, d = cell * 0.13;
     g.fillStyle = th.padEdge; g.globalAlpha = 0.55;
     g.beginPath();
     g.moveTo(cx, cy - d); g.lineTo(cx + d, cy); g.lineTo(cx, cy + d); g.lineTo(cx - d, cy);
@@ -294,7 +305,7 @@
     // 灵田建造格
     ['p', 'e'].forEach(function (side) {
       map.buildOf(side).forEach(function (p) {
-        drawPad(g, p[0] * cw + cw / 2, p[1] * ch + ch / 2, cell, th);
+        drawPad(g, p[0] * cw + cw / 2, p[1] * ch + ch / 2, cw, ch, th);
       });
     });
 
@@ -905,6 +916,21 @@
       ctx.globalAlpha = Math.max(0, 1 - b.t * 2);
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 0, len * 0.5, -0.8, 0.8); ctx.stroke();
+    } else if (b.type === 'hit') {
+      // 命中爆点：中心闪光 + 四向短射线，快速放大淡出
+      var hk = Math.min(1, b.t * 1.6);
+      ctx.globalAlpha = Math.max(0, 1 - b.t * 1.15);
+      var hr = 4 + 16 * hk;
+      ctx.fillStyle = '#FFF6CC';
+      ctx.beginPath(); ctx.arc(0, 0, hr * 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FFD75E'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      for (var hi = 0; hi < 4; hi++) {
+        var ha = Math.PI / 4 + hi * Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ha) * hr * 0.55, Math.sin(ha) * hr * 0.55);
+        ctx.lineTo(Math.cos(ha) * hr * 1.5, Math.sin(ha) * hr * 1.5);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   };
