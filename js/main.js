@@ -568,7 +568,8 @@
 
   // ---- 调试参数：?auto=1&scene=battle|pause|settle|road&theme=ember&demo=1&wave=3&bot=1 ----
   function setEnemyPos(en, segIdx) {
-    var p = M.pathOf(en.side);
+    var rs = M.routesOf ? M.routesOf(en.side) : [];
+    var p = rs[en.route || 0] || M.pathOf(en.side);
     var idx = Math.max(0, Math.min(p.length - 1, segIdx));
     var cc = M.cellCenter(p[idx][0], p[idx][1]);
     en.seg = idx; en.segT = 0.5;

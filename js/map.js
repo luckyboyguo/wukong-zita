@@ -1,5 +1,5 @@
-// 地图：8×10格，每局随机一种布局（5种），蛇形回环路径随机生成、可建造格随机分布，对手侧180°镜像
-// 路径约束：起点在己方半场底边、终点在对角底边，相邻格曼哈顿距离=1、不自交、不越半场
+// 地图：8×10格，每局随机一种布局（5种），双线合流路径随机生成、可建造格随机分布，对手侧180°镜像
+// 路径约束：每侧两路从半场远端两角入场、中途多次折返、末段汇入半场近端中央的守将格；相邻格曼哈顿距离=1、不越半场
 (function () {
   var root = (typeof GameGlobal !== 'undefined') ? GameGlobal
     : (typeof window !== 'undefined') ? window : globalThis;
@@ -63,80 +63,66 @@
     return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; };
   }
 
-  // 随机蛇形回环路径：5 行 × 8 列半场内「底边→上爬→回折→深探→上爬→深探→底边」五段横走 + 四条竖向连接
-  // 所有连接列沿推进方向严格递增，天然不自交；三条横走层的行号（ra/rc 靠中线、rb 更深可到底行）与列位随机
-  function genPath(rnd) {
-    var bottom = M.ROWS - 1, top = HALF; // 己方可走行 5..9
-    var leftFirst = rnd() < 0.5;
-    var startC = leftFirst ? (rnd() < 0.5 ? 0 : 1) : (rnd() < 0.5 ? M.COLS - 1 : M.COLS - 2);
-    var endC = leftFirst ? M.COLS - 1 : 0;
-    var dir = leftFirst ? 1 : -1;
+  // 双线合流路径（参考双线守主类塔防）：每侧两条路线从半场远端两角（己方为行 5 的两端）入场，
+  // 各自在所属半边多次折返，末段同时汇入守将上方汇合格，再共走一格进入半场近端中央的守将格。
+  // 左线：col0 下探到 r1 → 横走到 col2 → 回爬到 r2 → 横走到 col3 → 沿 col3 下探到汇合格；
+  // 右线：左线左右镜像，沿 col4 下探到底后横并入汇合格。r1∈{2,3}、r2∈{0..r1-1}、整体可左右翻转。
+  function genRoutes(rnd) {
+    var top = HALF; // 己方半场首行（全局行 5..9，本地行 0..4）
+    var r1 = 2 + Math.floor(rnd() * 2);
+    var r2 = Math.floor(rnd() * r1);
+    var flip = rnd() < 0.5;
 
-    // 起点与终点之间的中间列，随机取 4 条严格递增作为竖向连接列
-    var interiors = [];
-    for (var c = startC + dir; c !== endC; c += dir) interiors.push(c);
-    if (interiors.length < 4) return null;
-    for (var i = interiors.length - 1; i > 0; i--) {
-      var j = Math.floor(rnd() * (i + 1));
-      var t = interiors[i]; interiors[i] = interiors[j]; interiors[j] = t;
+    var A = [];
+    var r;
+    for (r = 0; r <= r1; r++) A.push([0, r]);
+    A.push([1, r1], [2, r1]);
+    for (r = r1 - 1; r >= r2; r--) A.push([2, r]);
+    A.push([3, r2]);
+    for (r = r2 + 1; r <= 3; r++) A.push([3, r]); // 末格 (3,3) 为汇合格
+    var B = A.map(function (p) { return [M.COLS - 1 - p[0], p[1]]; }); // 右线左右镜像，末格 (4,3)
+
+    var routeA = A.concat([[3, 4]]);         // 左线：…… → 汇合格 → 守将
+    var routeB = B.concat([[3, 3], [3, 4]]); // 右线：…… → 右末格 → 汇合格 → 守将
+    if (flip) {
+      routeA = routeA.map(function (p) { return [M.COLS - 1 - p[0], p[1]]; });
+      routeB = routeB.map(function (p) { return [M.COLS - 1 - p[0], p[1]]; });
     }
-    interiors = interiors.slice(0, 4).sort(function (a, b) { return (a - b) * dir; });
-    var c1 = interiors[0], c2 = interiors[1], c3 = interiors[2], c4 = interiors[3];
+    routeA = routeA.map(function (p) { return [p[0], top + p[1]]; });
+    routeB = routeB.map(function (p) { return [p[0], top + p[1]]; });
 
-    // 三条横走层：ra/rc 靠上（5..7），rb 更深（> max(ra,rc)，可到 9 形成双底回环）
-    var ra = top + Math.floor(rnd() * 3);
-    var rc = top + Math.floor(rnd() * 3);
-    var rbMin = Math.max(ra, rc) + 1;
-    if (rbMin > bottom) return null;
-    var rb = rbMin + Math.floor(rnd() * (bottom - rbMin + 1));
-
-    // 竖向步数过少（<10 步）则路径过平，重采样
-    var vSteps = (bottom - ra) + (rb - ra) + (rb - rc) + (bottom - rc);
-    if (vSteps < 10) return null;
-
-    var path = [];
-    function pushH(from, to, row, skipFirst) {
-      var step = from <= to ? 1 : -1;
-      var x = skipFirst ? from + step : from;
-      for (; ; x += step) { path.push([x, row]); if (x === to) break; }
+    // 校验：相邻格曼哈顿距离=1、行落在己方半场、列不越界
+    var allSeen = {};
+    var routes = [routeA, routeB];
+    for (var k = 0; k < routes.length; k++) {
+      var rt = routes[k];
+      for (var i = 0; i < rt.length; i++) {
+        var p = rt[i];
+        if (p[1] < HALF || p[1] >= M.ROWS || p[0] < 0 || p[0] >= M.COLS) return null;
+        if (i > 0) {
+          var q = rt[i - 1];
+          if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) !== 1) return null;
+        }
+        allSeen[key(p[0], p[1])] = 1;
+      }
     }
-    function pushV(col, from, to) {
-      var step = to >= from ? 1 : -1;
-      for (var y = from + step; y !== to + step; y += step) path.push([col, y]);
-    }
-    pushH(startC, c1, bottom, false);
-    pushV(c1, bottom, ra);
-    pushH(c1, c2, ra, true);
-    pushV(c2, ra, rb);
-    pushH(c2, c3, rb, true);
-    pushV(c3, rb, rc);
-    pushH(c3, c4, rc, true);
-    pushV(c4, rc, bottom);
-    pushH(c4, endC, bottom, true);
-
-    // 去重校验（列单调推进理论上无重复，双保险）
-    var seen = {};
-    for (var k = 0; k < path.length; k++) {
-      var kk = key(path[k][0], path[k][1]);
-      if (seen[kk]) return null;
-      seen[kk] = 1;
-      if (path[k][1] < HALF || path[k][1] > bottom || path[k][0] < 0 || path[k][0] >= M.COLS) return null;
-    }
-    return { path: path, seen: seen };
+    var guard = routeA[routeA.length - 1];
+    var merge = routeA[routeA.length - 2];
+    return { routes: routes, seen: allSeen, guard: guard, merge: merge };
   }
 
   function mirrorPath(path) {
     return path.map(function (p) { return [M.COLS - 1 - p[0], M.ROWS - 1 - p[1]]; });
   }
 
-  // 可建造格随机分布：只取「紧贴路径」的非路径格（ roadside 布阵才有防御覆盖），
-  // 己方半场 rows 5-8 内随机取 10-13 个；严格邻接不足时放宽到对角邻接
+  // 可建造格随机分布：只取「紧贴双线路」的非路径格（ roadside 布阵才有防御覆盖），
+  // 己方半场 rows 5-9 内随机取 10-13 个；严格邻接不足时放宽到对角邻接
   function genBuild(rnd, seenPath) {
     var near = [];   // 正交邻接路径
     var diag = [];   // 对角邻接路径（兜底）
     var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     var diags = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-    for (var r = HALF; r < M.ROWS - 1; r++) {
+    for (var r = HALF; r < M.ROWS; r++) {
       for (var c = 0; c < M.COLS; c++) {
         if (seenPath[key(c, r)]) continue;
         var hasOrtho = false, hasDiag = false;
@@ -172,23 +158,25 @@
     var rnd = makeRnd(seed || (Date.now() % 233280) + 1);
     var themeKey = M.forceTheme || LAYOUTS[Math.floor(rnd() * LAYOUTS.length)];
     var gen = null;
-    for (var attempt = 0; attempt < 20 && !gen; attempt++) gen = genPath(rnd);
-    if (!gen) gen = genPath(makeRnd(7)); // 兜底
-    var pPath = gen.path;
+    for (var attempt = 0; attempt < 20 && !gen; attempt++) gen = genRoutes(rnd);
+    if (!gen) gen = genRoutes(makeRnd(7)); // 兜底
+    var pRoutes = gen.routes;
+    // 对手侧路线 / 建造格 = 玩家侧 180° 镜像（保证双方机会对称公平）
+    var eRoutes = pRoutes.map(mirrorPath);
     var pBuild = genBuild(rnd, gen.seen);
-    var ePath = mirrorPath(pPath);
-    // 对手侧建造格 = 玩家侧镜像（保证双方布阵机会对称公平）
     var eBuild = mirrorPath(pBuild);
 
     var cellType = {};
     for (var c = 0; c < M.COLS; c++) {
       for (var r = 0; r < M.ROWS; r++) cellType[key(c, r)] = 'block';
     }
-    pPath.concat(ePath).forEach(function (p) { cellType[key(p[0], p[1])] = 'path'; });
+    pRoutes.concat(eRoutes).forEach(function (rt) {
+      rt.forEach(function (p) { cellType[key(p[0], p[1])] = 'path'; });
+    });
     pBuild.forEach(function (p) { cellType[key(p[0], p[1])] = 'build_p'; });
     eBuild.forEach(function (p) { cellType[key(p[0], p[1])] = 'build_e'; });
 
-    cur = { themeKey: themeKey, pPath: pPath, ePath: ePath, pBuild: pBuild, eBuild: eBuild, cellType: cellType };
+    cur = { themeKey: themeKey, pRoutes: pRoutes, eRoutes: eRoutes, pBuild: pBuild, eBuild: eBuild, cellType: cellType };
     M.gen++;
     M.setTheme(themeKey);
     return cur;
@@ -205,7 +193,8 @@
     return M.themeKey;
   };
 
-  M.pathOf = function (side) { return cur ? (side === 'p' ? cur.pPath : cur.ePath) : []; };
+  M.pathOf = function (side) { var rs = M.routesOf(side); return rs[0] || []; };
+  M.routesOf = function (side) { return cur ? (side === 'p' ? cur.pRoutes : cur.eRoutes) : []; };
   M.buildOf = function (side) { return cur ? (side === 'p' ? cur.pBuild : cur.eBuild) : []; };
   M.spawnOf = function (side) { var p = M.pathOf(side); return p.length ? p[0] : [0, M.ROWS - 1]; };
   M.adouOf = function (side) { var p = M.pathOf(side); return p.length ? p[p.length - 1] : [M.COLS - 1, M.ROWS - 1]; };

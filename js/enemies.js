@@ -7,14 +7,17 @@
   var M = ZY.Map;
   var E = {};
 
-  // 路径像素点缓存：以 pathOf 返回的数组引用为失效键（地图重置时引用变化）
+  // 路径像素点缓存：按 侧:路线号 缓存，以路线数组引用为失效键（地图重置时引用变化）
   var ptsCache = {};
-  function pathPts(side) {
-    var ref = M.pathOf(side);
-    var hit = ptsCache[side];
+  function pathPts(side, ri) {
+    ri = ri || 0;
+    var routes = M.routesOf ? M.routesOf(side) : [M.pathOf(side)];
+    var ref = routes[ri] || routes[0];
+    var k = side + ':' + ri;
+    var hit = ptsCache[k];
     if (hit && hit.ref === ref) return hit.pts;
-    var pts = M.pathPoints(side);
-    ptsCache[side] = { ref: ref, pts: pts };
+    var pts = (ref || []).map(function (p) { return M.cellCenter(p[0], p[1]); });
+    ptsCache[k] = { ref: ref, pts: pts };
     return pts;
   }
 
@@ -28,12 +31,14 @@
   E.spawnWave = function (wave, side) {
     // 首波 2 敌给玩家 3 单位初始防线留出反应时间，逐波递增封顶 8
     var count = Math.min(2 + Math.floor(wave / 2), 8);
-    var start = pathPts(side)[0];
+    var nLanes = Math.max(1, (M.routesOf ? M.routesOf(side) : []).length);
     var enemies = [];
     for (var i = 0; i < count; i++) {
       var type = pickEnemyType(wave);
       var def = C.ENEMIES[type];
       var hpMul = C.hpMul(wave);
+      var ri = i % nLanes;                    // 双线交替入场（奇偶分路）
+      var start = pathPts(side, ri)[0];
       enemies.push({
         type: type,
         ch: def.ch,
@@ -44,6 +49,7 @@
         size: def.size,
         boss: !!def.boss,
         side: side,
+        route: ri,       // 所走路线号（0/1）
         seg: 0,          // 当前所处路径段索引
         segT: 0,         // 段内插值比例 0-1
         x: start.x, y: start.y,
@@ -62,9 +68,9 @@
       if (en.spawnDelay > 0) { en.spawnDelay -= dt; return; }
       if (en.stunT > 0) { en.stunT -= dt; return; }
 
-      var pts = pathPts(en.side);
+      var pts = pathPts(en.side, en.route);
       // 以格高为步进基准：矩形格（纵向更高）下保持与原方形格一致的「格/秒」节奏；
-      // 再按路径总步数归一化（基准 10.5 步），回环长路与短路的总行进时间一致，不因随机路径变长而失衡
+      // 再按本路线总步数归一化（基准 10.5 步），两路长短不一也同时到场，不因随机路径变长而失衡
       var pace = Math.max(1, pts.length - 1) / 10.5;
       var move = en.spd * (ZY.L.cellH || ZY.L.cell) * pace * dt * (en.slowT > 0 ? 0.5 : 1);
       if (en.slowT > 0) en.slowT -= dt;

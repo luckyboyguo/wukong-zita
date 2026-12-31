@@ -176,10 +176,9 @@
     g.restore();
   }
 
-  function drawPathRibbon(g, map, cw, ch, th, side) {
+  function drawPathRibbon(g, raw, cw, ch, th) {
     var cell = cw;
-    var raw = map.pathOf(side);
-    if (raw.length < 2) return;
+    if (!raw || raw.length < 2) return;
     var pts = raw.map(function (p) { return { x: p[0] * cw + cw / 2, y: p[1] * ch + ch / 2 }; });
     function trace() {
       g.beginPath();
@@ -281,11 +280,15 @@
       }
     }
 
-    // 双向路径 + 入口妖洞
+    // 双向双线路径（每侧两条路线，末段汇入守将）+ 两处入口妖洞
     ['p', 'e'].forEach(function (side) {
-      drawPathRibbon(g, map, cw, ch, th, side);
-      var sp = map.spawnOf(side);
-      drawPortal(g, sp[0] * cw + cw / 2, sp[1] * ch + ch / 2, cell, th);
+      var routes = map.routesOf ? map.routesOf(side) : [map.pathOf(side)];
+      routes.forEach(function (rt) { drawPathRibbon(g, rt, cw, ch, th); });
+      routes.forEach(function (rt) {
+        if (!rt || !rt.length) return;
+        var sp = rt[0];
+        drawPortal(g, sp[0] * cw + cw / 2, sp[1] * ch + ch / 2, cell, th);
+      });
     });
 
     // 灵田建造格
